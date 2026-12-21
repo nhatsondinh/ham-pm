@@ -320,9 +320,7 @@ function handleApi(req, res, url) {
 
   if (req.method === 'POST' && url.pathname === '/api/reset') {
     const saved = writeState(getDefaultData());
-    addLog(saved, 'INFO', '[SYSTEM] Đã khởi tạo dữ liệu trống.');
-    const saved2 = writeState(saved);
-    return json(res, 200, { ok: true, state: saved2 });
+    return json(res, 200, { ok: true, state: saved });
   }
 
   if (req.method === 'GET' && url.pathname === '/api/health') {

@@ -1152,9 +1152,9 @@
             todoProjects = state.projects.filter(p => p.status === 'CHO_DUYET' || p.status === 'CHO_KIEM_TRA' || p.hasBlocker);
         } else {
             const stf = state.staff.find(s => s.id === state.activeStaffId);
-            todoTitle.textContent = `┌─ VIỆC CẦN LÀM [${stf ? stf.id + ' ' + stf.name : 'NHÂN SỰ'}]`;
+            todoTitle.textContent = `┌─ VIỆC CẦN LÀM [${stf ? stf.id + ' ' + stf.name : 'NHÂN SỰ (chưa chọn)'}]`;
             quickCreate.style.display = 'none';
-            todoProjects = state.projects.filter(p => p.assignedTo === state.activeStaffId && p.status !== 'HOAN_THANH');
+            todoProjects = state.activeStaffId ? state.projects.filter(p => p.assignedTo === state.activeStaffId && p.status !== 'HOAN_THANH') : [];
         }
 
         const todoEl = document.getElementById('role-todo-list');
@@ -1213,7 +1213,8 @@
 
         const tbody = document.getElementById('projects-tbody');
         if (!list.length) {
-            tbody.innerHTML = `<tr><td colspan="10" class="c-muted" style="text-align:center; padding:18px;">&gt; Không tìm thấy dự án phù hợp bộ lọc.</td></tr>`;
+            const msg = state.projects.length ? 'Không tìm thấy dự án phù hợp bộ lọc.' : 'Chưa có dự án nào. Bấm [+ TẠO DỰ ÁN MỚI] để bắt đầu.';
+            tbody.innerHTML = `<tr><td colspan="10" class="c-muted" style="text-align:center; padding:18px;">&gt; ${msg}</td></tr>`;
             return;
         }
 
