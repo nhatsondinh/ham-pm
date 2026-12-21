@@ -628,7 +628,7 @@
             <button type="button" onclick="exportJSON()" title="Xuất dữ liệu ra file JSON">[XUẤT JSON]</button>
             <button type="button" onclick="document.getElementById('import-file').click()" title="Nhập dữ liệu từ file JSON">[NHẬP JSON]</button>
             <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJSON(event)">
-            <button type="button" class="btn-amber" onclick="resetSampleData()" title="Khôi phục dữ liệu mẫu">[RESET MẪU]</button>
+            <button type="button" class="btn-amber" onclick="resetSampleData()" title="Xóa toàn bộ dữ liệu trên server">[XÓA DỮ LIỆU]</button>
         </div>
     </header>
 
@@ -834,7 +834,7 @@
 
     <!-- INTERACTIVE CMD PROMPT FOOTER -->
     <footer class="cmd-footer">
-        <div class="cmd-output" id="cmd-output">Gõ "help" để xem danh sách lệnh nhanh (hoặc thao tác bằng chuột).</div>
+        <div class="cmd-output" id="cmd-output">Web app dùng chung (dữ liệu trên server). Gõ "help" để xem lệnh nhanh.</div>
         <div class="cmd-input-line">
             <span class="cmd-prompt">C:\HAM_PM&gt;</span>
             <input type="text" id="cmd-input" placeholder="help | dashboard | duan | nhansu | lich | new | clear" autocomplete="off">
@@ -943,8 +943,14 @@
 <div class="toast" id="toast"></div>
 
 <script>
-    const STORAGE_KEY = 'HAM_PM_CMD_V2';
-    const TODAY_STR = '2026-12-21';
+    // Web-app mode: dữ liệu lưu trên server (SQLite) để nhiều người dùng chung.
+    const TODAY_STR = todayStr();
+
+    function todayStr() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
 
     const STATUS_META = {
         CHO_DUYET: { label: 'Chờ duyệt', color: 'var(--amber)' },
@@ -958,171 +964,27 @@
     const PROJECT_TYPES = ['OCOP', 'Giảm nghèo', 'VietGAP', 'MSVT', 'Chuỗi giá trị', 'Khác'];
 
     function getDefaultData() {
+        const now = new Date();
         return {
             role: 'QUAN_LY',
-            activeStaffId: 'HAM-04',
-            calYear: 2026,
-            calMonth: 11, // 0-indexed: 11 = Tháng 12
-            selectedDate: '2026-12-21',
-            staff: [
-                { id: 'HAM-01', name: 'Mai Hoàng Sơn', title: 'Giám đốc' },
-                { id: 'HAM-02', name: 'Phan Tiến Dủng', title: 'Phó Giám đốc' },
-                { id: 'HAM-03', name: 'Đỗ Hữu Anh Thảo', title: 'Hành chính' },
-                { id: 'HAM-04', name: 'Đinh Nhật Sơn', title: 'Kỹ thuật' }
-            ],
-            projects: [
-                {
-                    id: 'DA-001',
-                    name: 'Bột ngũ cốc cao cấp OCOP',
-                    org: 'HTX Nông sản Quan Nam - Đà Nẵng',
-                    location: 'Liên Chiểu, Đà Nẵng',
-                    duration: '05/12/2026 - 24/12/2026',
-                    type: 'OCOP',
-                    deadline: '2026-12-24',
-                    docs: 'ĐKKD, mẫu bao bì, phiếu kiểm nghiệm ATTP, hồ sơ tự công bố',
-                    note: 'Khách hàng muốn đánh giá 3 sao trong đợt cuối năm.',
-                    status: 'DANG_THUC_HIEN',
-                    assignedTo: 'HAM-04',
-                    managerNote: 'Ưu tiên hoàn thiện bộ thuyết minh trước 22/12.',
-                    progress: 60,
-                    hasBlocker: false,
-                    driveLinks: [
-                        { url: 'https://drive.google.com/drive/folders/1AbC_OCOP_QuanNam_2026', label: 'Thư mục hồ sơ & bao bì OCOP', by: 'HAM-04', time: '2026-12-16 14:20' }
-                    ],
-                    feedbacks: [
-                        { time: '2026-12-16 14:20', by: 'HAM-04 Đinh Nhật Sơn', type: 'TIẾN ĐỘ', text: 'Đã xong phần bao bì và hồ sơ pháp lý, đang viết thuyết minh.', resolved: true }
-                    ],
-                    audit: [
-                        { time: '2026-12-05 09:00', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
-                        { time: '2026-12-05 10:15', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-04 Đinh Nhật Sơn.' },
-                        { time: '2026-12-16 14:20', by: 'HAM-04', action: 'Cập nhật tiến độ 60%.' }
-                    ]
-                },
-                {
-                    id: 'DA-002',
-                    name: 'Báo cáo tập huấn Gà',
-                    org: 'UBND xã Xuân Phú - Đà Nẵng',
-                    location: 'Xã Xuân Phú, Đà Nẵng',
-                    duration: '01/12/2026 - 18/12/2026',
-                    type: 'Giảm nghèo',
-                    deadline: '2026-12-18',
-                    docs: 'Danh sách học viên, ảnh tập huấn, biên bản nghiệm thu, giáo trình',
-                    note: 'Thuộc chương trình mục tiêu quốc gia giảm nghèo bền vững.',
-                    status: 'DANG_THUC_HIEN',
-                    assignedTo: 'HAM-02',
-                    managerNote: 'Rà soát kỹ chữ ký xác nhận của địa phương.',
-                    progress: 45,
-                    hasBlocker: true,
-                    feedbacks: [
-                        { time: '2026-12-17 16:40', by: 'HAM-02 Phan Tiến Dủng', type: 'VƯỚNG MẮC', text: 'Thiếu danh sách ký nhận bồi dưỡng của 4 hộ dân, đã gọi UBND xã chưa phản hồi.', resolved: false }
-                    ],
-                    audit: [
-                        { time: '2026-12-01 08:30', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
-                        { time: '2026-12-01 09:45', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-02 Phan Tiến Dủng.' },
-                        { time: '2026-12-17 16:40', by: 'HAM-02', action: 'Báo VƯỚNG MẮC: Thiếu danh sách ký nhận của 4 hộ dân.' }
-                    ]
-                },
-                {
-                    id: 'DA-003',
-                    name: 'Báo cáo tập huấn Lúa',
-                    org: 'UBND xã Xuân Phú - Đà Nẵng',
-                    location: 'Xã Xuân Phú, Đà Nẵng',
-                    duration: '02/12/2026 - 22/12/2026',
-                    type: 'Giảm nghèo',
-                    deadline: '2026-12-22',
-                    docs: 'Giáo trình kỹ thuật lúa, danh sách hộ tham gia, ảnh lớp học',
-                    note: 'Cần in 02 bộ đóng quyển.',
-                    status: 'CHO_KIEM_TRA',
-                    assignedTo: 'HAM-04',
-                    managerNote: 'Kiểm tra kỹ số liệu diện tích canh tác.',
-                    progress: 100,
-                    hasBlocker: false,
-                    driveLinks: [
-                        { url: 'https://drive.google.com/file/d/1XyZ_TapHuanLua_Final_2026/view', label: 'Báo cáo tập huấn Lúa (Bản trình duyệt)', by: 'HAM-04', time: '2026-12-20 17:10' }
-                    ],
-                    feedbacks: [
-                        { time: '2026-12-20 17:10', by: 'HAM-04 Đinh Nhật Sơn', type: 'HOÀN THÀNH', text: 'Đã hoàn thiện 100% báo cáo và phụ lục, kính trình Quản lý kiểm tra.', resolved: true }
-                    ],
-                    audit: [
-                        { time: '2026-12-02 09:00', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
-                        { time: '2026-12-02 11:00', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-04 Đinh Nhật Sơn.' },
-                        { time: '2026-12-20 17:10', by: 'HAM-04', action: 'Cập nhật tiến độ 100% và gửi Quản lý kiểm tra.' }
-                    ]
-                },
-                {
-                    id: 'DA-004',
-                    name: 'Chứng nhận VietGAP Rau ăn lá',
-                    org: 'HTX Rau sạch Hòa Vang',
-                    location: 'Hòa Vang, Đà Nẵng',
-                    duration: '15/12/2026 - 29/12/2026',
-                    type: 'VietGAP',
-                    deadline: '2026-12-29',
-                    docs: 'Sổ nhật ký đồng ruộng, sơ đồ vùng trồng, mẫu nước & đất',
-                    note: 'Khách mới ký HĐ, cần phân công khảo sát sớm.',
-                    status: 'CHO_DUYET',
-                    assignedTo: '',
-                    managerNote: '',
-                    progress: 0,
-                    hasBlocker: false,
-                    feedbacks: [],
-                    audit: [
-                        { time: '2026-12-21 08:15', by: 'SALES', action: 'Tạo dự án mới và gửi Quản lý duyệt.' }
-                    ]
-                },
-                {
-                    id: 'DA-005',
-                    name: 'Mã số vùng trồng (MSVT) Bưởi da xanh',
-                    org: 'Tổ hợp tác Cây ăn quả A Vương',
-                    location: 'Hòa Bắc, Đà Nẵng',
-                    duration: '10/11/2026 - 10/12/2026',
-                    type: 'MSVT',
-                    deadline: '2026-12-10',
-                    docs: 'Tọa độ GPS, sổ theo dõi sâu bệnh, biên bản kiểm tra hiện trường',
-                    note: 'Hồ sơ nộp Chi cục Trồng trọt & BVTV.',
-                    status: 'HOAN_THANH',
-                    assignedTo: 'HAM-03',
-                    managerNote: 'Đã bàn giao bản cứng cho chủ thể.',
-                    progress: 100,
-                    hasBlocker: false,
-                    driveLinks: [
-                        { url: 'https://drive.google.com/drive/folders/1MSVT_BuoiDaXanh_BanGiao', label: 'Hồ sơ MSVT bàn giao', by: 'HAM-03', time: '2026-12-09 15:00' }
-                    ],
-                    feedbacks: [],
-                    audit: [
-                        { time: '2026-11-10 09:00', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
-                        { time: '2026-11-10 10:30', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-03 Đỗ Hữu Anh Thảo.' },
-                        { time: '2026-12-09 15:00', by: 'HAM-03', action: 'Cập nhật 100% và gửi kiểm tra.' },
-                        { time: '2026-12-10 10:00', by: 'QUẢN LÝ', action: 'Phê duyệt HOÀN THÀNH.' }
-                    ]
-                }
-            ],
-            logs: [
-                { time: '2026-12-21 08:15', level: 'WARN', text: '[SALES] Gửi duyệt dự án mới DA-004: Chứng nhận VietGAP Rau ăn lá.' },
-                { time: '2026-12-20 17:10', level: 'INFO', text: '[HAM-04] Đã đạt 100% và gửi kiểm tra DA-003: Báo cáo tập huấn Lúa.' },
-                { time: '2026-12-17 16:40', level: 'ERR', text: '[HAM-02] BÁO VƯỚNG MẮC tại DA-002: Thiếu danh sách ký nhận của 4 hộ dân.' },
-                { time: '2026-12-16 14:20', level: 'INFO', text: '[HAM-04] Cập nhật tiến độ 60% cho DA-001: Bột ngũ cốc cao cấp OCOP.' },
-                { time: '2026-12-10 10:00', level: 'OK', text: '[QUẢN LÝ] Phê duyệt HOÀN THÀNH DA-005: MSVT Bưởi da xanh.' }
-            ]
+            activeStaffId: '',
+            calYear: now.getFullYear(),
+            calMonth: now.getMonth(),
+            selectedDate: todayStr(),
+            staff: [],
+            projects: [],
+            logs: []
         };
     }
 
-    let state = loadState();
+    let state = normalizeState(getDefaultData());
     let currentTab = 'dashboard';
     let openProjectId = null;
+    let saveTimer = null;
 
-    function loadState() {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return normalizeState(getDefaultData());
-            const parsed = JSON.parse(raw);
-            return normalizeState(parsed);
-        } catch (e) {
-            return normalizeState(getDefaultData());
-        }
-    }
-
-    function saveState() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function scheduleSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => { persistState(); }, 250);
     }
 
     function nowStamp() {
@@ -1202,7 +1064,18 @@
             btn.classList.toggle('btn-active', btn.dataset.role === state.role);
         });
         const sel = document.getElementById('active-staff-select');
+        const hasStaff = Array.isArray(state.staff) && state.staff.length > 0;
         sel.style.display = state.role === 'NHAN_SU' ? 'inline-block' : 'none';
+        if (!hasStaff) {
+            state.activeStaffId = '';
+            sel.innerHTML = '<option value="">Chưa có nhân sự</option>';
+            sel.disabled = true;
+            return;
+        }
+        if (!state.staff.some(s => s.id === state.activeStaffId)) {
+            state.activeStaffId = state.staff[0].id;
+        }
+        sel.disabled = false;
         sel.innerHTML = state.staff.map(s =>
             `<option value="${esc(s.id)}" ${s.id === state.activeStaffId ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)}</option>`
         ).join('');
@@ -1524,7 +1397,7 @@
             };
         });
 
-        cardsEl.innerHTML = stats.map(s => `
+        cardsEl.innerHTML = stats.length ? stats.map(s => `
             <div class="kpi-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <span class="c-green"><strong>${esc(s.id)}</strong></span>
@@ -1538,9 +1411,9 @@
                     <span class="c-green">Xong: ${s.done}</span>
                 </div>
             </div>
-        `).join('');
+        `).join('') : '<div class="c-muted">&gt; Chưa có nhân sự. Bấm [+ THÊM NHÂN SỰ] để tạo.</div>';
 
-        tbody.innerHTML = stats.map(s => `
+        tbody.innerHTML = stats.length ? stats.map(s => `
             <tr>
                 <td class="c-green">${esc(s.id)}</td>
                 <td><strong>${esc(s.name)}</strong></td>
@@ -1550,9 +1423,12 @@
                 <td class="${s.blocker ? 'c-red' : 'c-muted'}">${s.blocker}</td>
                 <td class="${s.review ? 'c-amber' : 'c-muted'}">${s.review}</td>
                 <td class="c-green">${s.done}</td>
-                <td><button type="button" class="btn-cyan" onclick="showStaffProjects('${esc(s.id)}')">[XEM DA]</button></td>
+                <td style="white-space:nowrap; display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn-cyan" onclick="showStaffProjects('${esc(s.id)}')">[XEM DA]</button>
+                    <button type="button" class="btn-red" onclick="deleteStaff('${esc(s.id)}')">[XÓA]</button>
+                </td>
             </tr>
-        `).join('');
+        `).join('') : '<tr><td colspan="9" class="c-muted" style="text-align:center; padding:16px;">&gt; Chưa có nhân sự.</td></tr>';
     }
 
     function showStaffProjects(staffId) {
@@ -1681,12 +1557,72 @@
         document.getElementById(id).classList.remove('open');
     }
 
+    const TYPE_ABBR = {
+        'OCOP': 'OCOP',
+        'Giảm nghèo': 'GNG',
+        'VietGAP': 'VGAP',
+        'MSVT': 'MSVT',
+        'Chuỗi giá trị': 'CGT',
+        'Khác': 'KHAC'
+    };
+
+    function stripDiacritics(str) {
+        return String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd').replace(/Đ/g, 'D');
+    }
+
+    function provinceCode(input) {
+        const raw = String(input || '').trim();
+        if (!raw) return 'XX';
+        const s = stripDiacritics(raw).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        const known = [
+            ['da nang', 'DN'], ['ha noi', 'HN'], ['ho chi minh', 'HCM'], ['tp ho chi minh', 'HCM'], ['hcm', 'HCM'],
+            ['hai phong', 'HP'], ['can tho', 'CT'], ['an giang', 'AG'], ['ba ria vung tau', 'BRVT'], ['bac giang', 'BG'],
+            ['bac kan', 'BK'], ['bac lieu', 'BL'], ['bac ninh', 'BN'], ['ben tre', 'BTR'], ['binh dinh', 'BDI'],
+            ['binh duong', 'BDG'], ['binh phuoc', 'BP'], ['binh thuan', 'BTN'], ['ca mau', 'CM'], ['cao bang', 'CB'],
+            ['dak lak', 'DL'], ['dac lak', 'DL'], ['dak nong', 'DNO'], ['dien bien', 'DB'], ['dong nai', 'DNA'],
+            ['dong thap', 'DT'], ['gia lai', 'GL'], ['ha giang', 'HG'], ['ha nam', 'HNA'], ['ha tinh', 'HT'],
+            ['hai duong', 'HD'], ['hau giang', 'HGI'], ['hoa binh', 'HB'], ['hung yen', 'HY'], ['khanh hoa', 'KH'],
+            ['kien giang', 'KG'], ['kon tum', 'KT'], ['lai chau', 'LCH'], ['lam dong', 'LD'], ['lang son', 'LS'],
+            ['lao cai', 'LC'], ['long an', 'LA'], ['nam dinh', 'ND'], ['nghe an', 'NA'], ['ninh binh', 'NB'],
+            ['ninh thuan', 'NT'], ['phu tho', 'PT'], ['phu yen', 'PY'], ['quang binh', 'QB'], ['quang nam', 'QNA'],
+            ['quang ngai', 'QNG'], ['quang ninh', 'QNI'], ['quang tri', 'QT'], ['soc trang', 'ST'], ['son la', 'SL'],
+            ['tay ninh', 'TN'], ['thai binh', 'TB'], ['thai nguyen', 'TNG'], ['thanh hoa', 'TH'], ['thua thien hue', 'HUE'],
+            ['hue', 'HUE'], ['tien giang', 'TG'], ['tra vinh', 'TV'], ['tuyen quang', 'TQ'], ['vinh long', 'VL'],
+            ['vinh phuc', 'VP'], ['yen bai', 'YB']
+        ];
+        for (const [name, code] of known) {
+            if (s === name || s.includes(name)) return code;
+        }
+        const parts = s.split(' ').filter(Boolean).filter(p => !['tinh','tp','thanh','pho','city','province'].includes(p));
+        if (!parts.length) return 'XX';
+        const initials = parts.map(p => p[0]).join('').toUpperCase();
+        return (initials.slice(0, 4) || 'XX');
+    }
+
+    function makeProjectId(type, location) {
+        const abbr = TYPE_ABBR[type] || 'KHAC';
+        const pcode = provinceCode(location);
+        const prefix = `${abbr}_${pcode}_`;
+        let max = 0;
+        for (const p of state.projects || []) {
+            const id = String(p.id || '');
+            if (id.startsWith(prefix)) {
+                const n = parseInt(id.slice(prefix.length), 10);
+                if (Number.isFinite(n) && n > max) max = n;
+            }
+        }
+        let n = max + 1;
+        let id = `${prefix}${String(n).padStart(3, '0')}`;
+        const used = new Set((state.projects || []).map(p => p.id));
+        while (used.has(id)) { n += 1; id = `${prefix}${String(n).padStart(3, '0')}`; }
+        return id;
+    }
+
     function handleCreateProject(e) {
         e.preventDefault();
-        const used = new Set(state.projects.map(p => p.id));
-        let nextNum = state.projects.length + 1;
-        let id = `DA-${String(nextNum).padStart(3, '0')}`;
-        while (used.has(id)) { nextNum++; id = `DA-${String(nextNum).padStart(3, '0')}`; }
         const name = document.getElementById('f-name').value.trim();
         const org = document.getElementById('f-org').value.trim();
         const type = document.getElementById('f-type').value;
@@ -1695,6 +1631,7 @@
         const duration = document.getElementById('f-duration').value.trim();
         const docs = document.getElementById('f-docs').value.trim();
         const note = document.getElementById('f-note').value.trim();
+        const id = makeProjectId(type, location || org);
 
         const p = normalizeProjectData({
             id, name, org, location, duration, type, deadline, docs, note,
@@ -1726,11 +1663,37 @@
         }
         state.staff.push({ id, name, title });
         addLog('INFO', `[QUẢN LÝ] Thêm nhân sự mới ${id} ${name} (${title}).`);
+        if (!state.activeStaffId) state.activeStaffId = id;
         saveState();
         closeModal('modal-staff');
         renderHeader();
         renderAll();
         toast(`Đã thêm nhân sự ${id} ${name}`);
+    }
+
+    async function deleteStaff(id) {
+        const s = state.staff.find(x => x.id === id);
+        if (!s) return;
+        const affected = state.projects.filter(p => p.assignedTo === id).length;
+        const msg = affected
+            ? `Xóa nhân sự ${s.id} ${s.name}?\n${affected} dự án đang giao cho người này sẽ chuyển về "Chưa giao".`
+            : `Xóa nhân sự ${s.id} ${s.name}?`;
+        if (!confirm(msg)) return;
+        state.staff = state.staff.filter(x => x.id !== id);
+        for (const p of state.projects) {
+            if (p.assignedTo === id) {
+                p.assignedTo = '';
+                p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Gỡ nhân sự ${id} khỏi dự án (đã xóa nhân sự).` });
+            }
+        }
+        if (state.activeStaffId === id) state.activeStaffId = state.staff[0]?.id || '';
+        addLog('WARN', `[QUẢN LÝ] Xóa nhân sự ${s.id} ${s.name}. Ảnh hưởng ${affected} dự án.`);
+        saveState();
+        renderHeader();
+        renderAll();
+        const detailBox = document.getElementById('staff-detail-box');
+        if (detailBox) detailBox.style.display = 'none';
+        toast(`Đã xóa nhân sự ${s.id}`);
     }
 
     function openProjectDetail(id) {
@@ -2157,13 +2120,57 @@
         toast(`Đã trả ${p.id} về Cần sửa chữa`, 'var(--red)');
     }
 
+    // ==================== API / SYNC ====================
+    async function apiFetch(path, options = {}) {
+        const res = await fetch(path, {
+            headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+            ...options
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        return data;
+    }
+
+    async function loadStateFromServer() {
+        try {
+            const data = await apiFetch('/api/state');
+            state = normalizeState(data.state);
+            applyStateToUI();
+        } catch (err) {
+            toast('Không tải được dữ liệu từ server: ' + err.message, 'var(--red)');
+            state = normalizeState(getDefaultData());
+            applyStateToUI();
+        }
+    }
+
+    async function persistState() {
+        try {
+            const data = await apiFetch('/api/state', { method: 'PUT', body: JSON.stringify({ state }) });
+            state = normalizeState(data.state || state);
+        } catch (err) {
+            toast('Lỗi lưu dữ liệu lên server: ' + err.message, 'var(--red)');
+        }
+    }
+
+    function applyStateToUI() {
+        renderHeader();
+        renderAll();
+    }
+
+    function saveState() {
+        // Persist current in-memory state to server (shared DB) (debounced)
+        scheduleSave();
+    }
+
     // ==================== EXPORT / IMPORT / RESET ====================
     function exportJSON() {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `HAM_PM_backup_${TODAY_STR}.json`;
+        a.download = `HAM_PM_backup_${todayStr()}.json`;
         a.click();
         URL.revokeObjectURL(url);
         toast('Đã xuất file JSON backup');
@@ -2173,18 +2180,18 @@
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = ev => {
+        reader.onload = async ev => {
             try {
                 const parsed = JSON.parse(ev.target.result);
                 if (!parsed || typeof parsed !== 'object') {
                     throw new Error('Cấu trúc không hợp lệ');
                 }
                 state = normalizeState(parsed);
-                saveState();
+                await persistState();
                 renderHeader();
                 renderAll();
                 closeModal('modal-detail');
-                toast('Đã nhập JSON thành công!');
+                toast('Đã nhập JSON và đồng bộ lên server!');
             } catch (err) {
                 toast('Lỗi đọc file JSON: ' + err.message, 'var(--red)');
             }
@@ -2193,16 +2200,20 @@
         e.target.value = '';
     }
 
-    function resetSampleData() {
-        if (!confirm('Khôi phục dữ liệu mẫu? Dữ liệu hiện tại trên trình duyệt này sẽ bị thay thế.')) return;
-        state = normalizeState(getDefaultData());
-        saveState();
-        renderHeader();
-        renderAll();
-        closeModal('modal-detail');
-        closeModal('modal-create');
-        closeModal('modal-staff');
-        toast('Đã khôi phục dữ liệu mẫu ban đầu');
+    async function resetSampleData() {
+        if (!confirm('Xóa toàn bộ dữ liệu hiện tại trên server và tạo dữ liệu trống?')) return;
+        try {
+            const data = await apiFetch('/api/reset', { method: 'POST', body: '{}' });
+            state = normalizeState(data.state);
+            renderHeader();
+            renderAll();
+            closeModal('modal-detail');
+            closeModal('modal-create');
+            closeModal('modal-staff');
+            toast('Đã làm trống dữ liệu trên server');
+        } catch (err) {
+            toast('Lỗi reset dữ liệu: ' + err.message, 'var(--red)');
+        }
     }
 
     // ==================== INTERACTIVE CMD PROMPT ====================
@@ -2258,8 +2269,12 @@
         renderCalendar();
     }
 
-    renderHeader();
-    renderAll();
+    // Auto refresh để thấy cập nhật từ người khác
+    loadStateFromServer();
+    setInterval(() => {
+        if (document.querySelector('.modal-backdrop.open')) return; // tránh giật khi đang thao tác form
+        loadStateFromServer();
+    }, 5000);
 </script>
 </body>
 </html>

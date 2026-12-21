@@ -2,12 +2,14 @@
   "name": "ham-pm",
   "version": "1.0.0",
   "private": true,
-  "description": "HAM PM - Ung dung quan ly du an (desktop) chay tren Linux, Windows, macOS",
+  "description": "HAM PM - Web app quan ly du an (server + SQLite) chay tren Linux, Windows, macOS",
   "main": "main.js",
   "author": "nhatsondinh",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
+    "server": "node server.js",
+    "start": "node server.js",
+    "desktop": "electron .",
     "pack": "electron-builder --dir",
     "dist": "electron-builder"
   },
@@ -24,6 +26,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "server.js",
       "src/**/*",
       "assets/**/*",
       "package.json"

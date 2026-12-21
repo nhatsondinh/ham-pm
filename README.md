@@ -1,66 +1,67 @@
-# HAM PM
+# HAM PM (Web App dùng chung)
 
-Ứng dụng desktop quản lý dự án (Sales / Quản lý / Nhân sự) cho H.A.M, xây dựng trên nền tảng Electron.
+Ứng dụng quản lý dự án (Sales / Quản lý / Nhân sự) chạy trên trình duyệt, **dữ liệu lưu chung trên server** (SQLite). Nhiều người có thể vào cùng lúc và thấy cập nhật của nhau.
 
-- Chạy được trên **Windows, macOS, Linux**.
-- Dữ liệu lưu cục bộ trên máy (localStorage trong app).
-- Hỗ trợ xuất/nhập JSON để backup hoặc chuyển máy.
+Chạy được trên **Linux / Windows / macOS** (Node.js).
 
 ## Tính năng
 
 - Dashboard KPI + biểu đồ ASCII theo trạng thái/loại dự án.
-- Quản lý dự án theo vai trò: **Sales / Quản lý / Nhân sự**.
-- Workflow trạng thái: Chờ duyệt → Đang thực hiện → Chờ kiểm tra → Hoàn thành (có nhánh Cần bổ sung / Cần sửa chữa).
-- Báo vướng mắc, ghi chú, nhật ký thao tác (audit log).
+- Quản lý dự án theo vai trò: Sales / Quản lý / Nhân sự.
+- Workflow: Chờ duyệt → Đang thực hiện → Chờ kiểm tra → Hoàn thành (+ Cần bổ sung / Cần sửa chữa).
+- Báo vướng mắc, ghi chú giao việc, nhật ký thao tác.
 - Đính kèm link Google Drive sản phẩm.
-- Quản lý nhân sự và lịch hạn nộp.
-- Xuất/Nhập JSON, khôi phục dữ liệu mẫu.
+- Quản lý nhân sự: thêm / **xóa** nhân sự.
+- Mã dự án tự tạo theo cấu trúc: `LoạiDA_TinhTP_xxx` (ví dụ: `OCOP_DN_001`).
+- Xuất/Nhập JSON backup.
 
-## Chạy bản web (không cần cài đặt)
+## Chạy server (Linux / Windows / macOS)
 
-Mở file `src/index.html` bằng Chrome/Edge/Firefox.
-
-## Chạy bản desktop (development)
-
-Yêu cầu: Node.js 18+.
+Yêu cầu: **Node.js 20+** (khuyến nghị Node 22+; dùng `node:sqlite` có sẵn).
 
 ```bash
 npm install
-npm start
+npm run server
 ```
 
-## Đóng gói ứng dụng
+Mở trình duyệt: `http://localhost:3000`
+
+### Chạy cho mọi người trong mạng LAN
 
 ```bash
-npm run dist
+PORT=3000 HOST=0.0.0.0 npm run server
 ```
 
-Kết quả nằm trong thư mục `dist/`:
+Sau đó các máy khác truy cập: `http://<IP-may-chu>:3000`
 
-- Windows: `.exe` (NSIS installer) + bản portable
-- macOS: `.dmg` + `.zip`
-- Linux: `.AppImage` + `.deb`
+### Biến môi trường
 
-> Đóng gói macOS nên thực hiện trên macOS; đóng gói Windows tốt nhất trên Windows (hoặc dùng CI). Repo đã có GitHub Actions để build tự động cho cả 3 nền tảng.
+- `PORT` (mặc định `3000`)
+- `HOST` (mặc định `0.0.0.0`)
+- `DB_PATH` (mặc định `./data/ham-pm.db`)
 
-## GitHub Actions (build tự động)
+## Dữ liệu
 
-Workflow `.github/workflows/build.yml` sẽ build Windows/macOS/Linux khi:
+- Dữ liệu chung lưu tại file SQLite: `data/ham-pm.db`
+- App web tự đồng bộ định kỳ (mỗi ~5 giây) để thấy cập nhật từ người khác.
+- Nút **[XÓA DỮ LIỆU]** sẽ xóa sạch dữ liệu trên server (có xác nhận).
 
-- push tag dạng `v*` (vd: `v1.0.0`) — tạo release kèm file cài đặt
-- chạy thủ công (workflow_dispatch)
+## Desktop (tùy chọn)
+
+Vẫn có thể chạy bản Electron để dùng local:
+
+```bash
+npm run desktop
+```
+
+> Lưu ý: bản desktop mở `src/index.html` trực tiếp nên phù hợp local; bản dùng chung nhiều người nên chạy bằng `npm run server`.
 
 ## Cấu trúc
 
 ```text
 .
-├── assets/          # icon
-├── src/index.html   # giao diện + logic ứng dụng
-├── main.js          # Electron main process
-├── preload.js       # preload (cầu nối an toàn)
-└── package.json
+├── server.js        # Web server + API + SQLite
+├── src/index.html   # Giao diện + logic frontend
+├── main.js          # Electron (tùy chọn)
+└── data/            # SQLite DB (tự tạo khi chạy server)
 ```
-
-## Ghi chú dữ liệu
-
-Dữ liệu được lưu trong bộ nhớ cục bộ của app (localStorage). Dùng nút **[XUẤT JSON]** để sao lưu định kỳ.
