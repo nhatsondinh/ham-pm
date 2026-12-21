@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HAM PM - Khởi động</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#0a0a0a; color:#e5e5e5; margin:0; padding:24px; }
+    .box { max-width:900px; margin:0 auto; border:1px solid #2a2a2a; background:#111; padding:20px; }
+    h1 { margin-top:0; color:#00ff88; font-size:22px; }
+    .muted { color:#999; }
+    .cmd { background:#000; border:1px solid #2a2a2a; padding:10px 12px; margin:8px 0 14px; font-family: Consolas, monospace; color:#00ff88; overflow:auto; }
+    a.btn { display:inline-block; margin:6px 8px 6px 0; padding:10px 14px; border:1px solid #00ff88; color:#00ff88; text-decoration:none; }
+    a.btn:hover { background:#00ff88; color:#000; }
+    .warn { color:#ffb800; }
+    .ok { color:#00ff88; }
+    ul { line-height:1.7; }
+    code { color:#00d9ff; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>HAM PM - Trình khởi động</h1>
+    <p id="status" class="muted">Đang kiểm tra server...</p>
+
+    <p><strong>Cách dùng đúng (dữ liệu dùng chung cho nhiều người):</strong></p>
+    <ol>
+      <li>Mở terminal trong thư mục <code>ham-pm</code> và chạy server:</li>
+    </ol>
+    <div class="cmd">npm run server</div>
+    <p class="muted">Sau đó mở: <code>http://localhost:3000</code></p>
+
+    <p><strong>Nếu muốn chạy bản local (không cần server):</strong></p>
+    <p class="muted">Bản local chỉ lưu trên máy của bạn (không dùng chung). Dùng nút bên dưới:</p>
+    <p>
+      <a class="btn" href="./src/index.html">Mở bản local (src/index.html)</a>
+      <a class="btn" href="http://localhost:3000" id="open-server" style="display:none;">Mở bản server (localhost:3000)</a>
+    </p>
+
+    <p class="warn"><strong>Lưu ý:</strong> Nếu bạn mở trực tiếp file HTML khi server chưa chạy, app sẽ tự chuyển sang chế độ LOCAL (chỉ lưu trên máy đó) để tránh lỗi "không tải được dữ liệu từ server".</p>
+
+    <p class="muted">Cho người khác trong LAN dùng chung (chạy trên máy chủ):</p>
+    <div class="cmd">HOST=0.0.0.0 PORT=3000 npm run server</div>
+    <p class="muted">Máy khác truy cập: <code>http://&lt;IP-may-chu&gt;:3000</code></p>
+  </div>
+
+  <script>
+    (async function () {
+      const status = document.getElementById('status');
+      const openServer = document.getElementById('open-server');
+      try {
+        const res = await fetch('http://localhost:3000/api/health', { cache: 'no-store' });
+        if (res.ok) {
+          status.innerHTML = '<span class="ok">Đã phát hiện server đang chạy.</span> Bạn nên mở bản server để mọi người dùng chung dữ liệu.';
+          openServer.style.display = 'inline-block';
+        } else {
+          status.innerHTML = '<span class="warn">Chưa phát hiện server.</span> Hãy chạy <code>npm run server</code> rồi mở lại trang này, hoặc dùng bản local.';
+        }
+      } catch (e) {
+        status.innerHTML = '<span class="warn">Chưa phát hiện server.</span> Hãy chạy <code>npm run server</code> rồi mở lại trang này, hoặc dùng bản local.';
+      }
+    })();
+  </script>
+</body>
+</html>

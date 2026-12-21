@@ -944,7 +944,10 @@
 
 <script>
     // Web-app mode: dữ liệu lưu trên server (SQLite) để nhiều người dùng chung.
+    // Nếu không có server (mở file trực tiếp / desktop), tự fallback localStorage.
+    const STORAGE_KEY = 'HAM_PM_LOCAL_FALLBACK_V1';
     const TODAY_STR = todayStr();
+    let serverMode = false;
 
     function todayStr() {
         const d = new Date();
@@ -2122,8 +2125,14 @@
     }
 
     // ==================== API / SYNC ====================
+    function apiBase() {
+        // Khi mở file trực tiếp (file://), thử nối server local mặc định.
+        if (location.protocol === 'file:') return 'http://localhost:3000';
+        return '';
+    }
+
     async function apiFetch(path, options = {}) {
-        const res = await fetch(path, {
+        const res = await fetch(apiBase() + path, {
             headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
             ...options
         });
@@ -2134,25 +2143,60 @@
         return data;
     }
 
+    function loadStateLocal() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return normalizeState(getDefaultData());
+            return normalizeState(JSON.parse(raw));
+        } catch {
+            return normalizeState(getDefaultData());
+        }
+    }
+
+    function saveStateLocal() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
     async function loadStateFromServer() {
         try {
             const data = await apiFetch('/api/state');
+            serverMode = true;
             state = normalizeState(data.state);
             applyStateToUI();
+            setSyncStatus('SERVER: dữ liệu dùng chung');
         } catch (err) {
-            toast('Không tải được dữ liệu từ server: ' + err.message, 'var(--red)');
-            state = normalizeState(getDefaultData());
+            serverMode = false;
+            state = loadStateLocal();
             applyStateToUI();
+            setSyncStatus('LOCAL: chưa kết nối server (chỉ lưu trên máy này)');
+            // Không spam lỗi khi mở file trực tiếp; chỉ hiện nhắc nhẹ.
+            console.warn('HAM PM server unavailable, fallback to localStorage:', err);
         }
     }
 
     async function persistState() {
+        if (!serverMode) {
+            saveStateLocal();
+            return;
+        }
         try {
             const data = await apiFetch('/api/state', { method: 'PUT', body: JSON.stringify({ state }) });
             state = normalizeState(data.state || state);
+            setSyncStatus('SERVER: dữ liệu dùng chung');
         } catch (err) {
-            toast('Lỗi lưu dữ liệu lên server: ' + err.message, 'var(--red)');
+            serverMode = false;
+            saveStateLocal();
+            setSyncStatus('LOCAL: mất kết nối server, đã lưu tạm trên máy này');
+            toast('Mất kết nối server, đã chuyển sang lưu tạm local.', 'var(--amber)');
+            console.warn(err);
         }
+    }
+
+    function setSyncStatus(text) {
+        const out = document.getElementById('cmd-output');
+        if (!out) return;
+        // keep command feedback when user typed command recently? simple prefix
+        if (!out.dataset.lock) out.textContent = text + ' | Gõ "help" để xem lệnh nhanh.';
     }
 
     function applyStateToUI() {
@@ -2162,6 +2206,7 @@
 
     function saveState() {
         // Persist current in-memory state to server (shared DB) (debounced)
+        if (!serverMode) { saveStateLocal(); return; }
         scheduleSave();
     }
 
@@ -2192,7 +2237,7 @@
                 renderHeader();
                 renderAll();
                 closeModal('modal-detail');
-                toast('Đã nhập JSON và đồng bộ lên server!');
+                toast(serverMode ? 'Đã nhập JSON và đồng bộ lên server!' : 'Đã nhập JSON (đang lưu local trên máy này).');
             } catch (err) {
                 toast('Lỗi đọc file JSON: ' + err.message, 'var(--red)');
             }
@@ -2202,7 +2247,18 @@
     }
 
     async function resetSampleData() {
-        if (!confirm('Xóa toàn bộ dữ liệu hiện tại trên server và tạo dữ liệu trống?')) return;
+        const msg = serverMode
+            ? 'Xóa toàn bộ dữ liệu hiện tại trên server và tạo dữ liệu trống?'
+            : 'Xóa toàn bộ dữ liệu local trên máy này và tạo dữ liệu trống?';
+        if (!confirm(msg)) return;
+        if (!serverMode) {
+            state = normalizeState(getDefaultData());
+            saveStateLocal();
+            renderHeader(); renderAll();
+            closeModal('modal-detail'); closeModal('modal-create'); closeModal('modal-staff');
+            toast('Đã làm trống dữ liệu local');
+            return;
+        }
         try {
             const data = await apiFetch('/api/reset', { method: 'POST', body: '{}' });
             state = normalizeState(data.state);
@@ -2226,6 +2282,8 @@
         e.target.value = '';
 
         if (!cmd) return;
+        out.dataset.lock = '1';
+        setTimeout(() => { delete out.dataset.lock; if (serverMode) setSyncStatus('SERVER: dữ liệu dùng chung'); else setSyncStatus('LOCAL: chưa kết nối server (chỉ lưu trên máy này)'); }, 4000);
         if (cmd === 'help') {
             out.textContent = 'Lệnh hỗ trợ: help | dashboard | duan | nhansu | lich | new | clear';
         } else if (cmd === 'dashboard') {
@@ -2270,11 +2328,28 @@
         renderCalendar();
     }
 
-    // Auto refresh để thấy cập nhật từ người khác
+    // Auto refresh để thấy cập nhật từ người khác (chỉ khi đang kết nối server)
     loadStateFromServer();
-    setInterval(() => {
+    setInterval(async () => {
         if (document.querySelector('.modal-backdrop.open')) return; // tránh giật khi đang thao tác form
-        loadStateFromServer();
+        if (serverMode) {
+            loadStateFromServer();
+            return;
+        }
+        // Nếu đang local mode, thử kết nối lại server (chỉ tự chuyển khi dữ liệu local đang trống)
+        try {
+            const data = await apiFetch('/api/state');
+            const localIsEmpty = (!state.projects?.length && !state.staff?.length && !state.logs?.length);
+            if (localIsEmpty) {
+                serverMode = true;
+                state = normalizeState(data.state);
+                applyStateToUI();
+                setSyncStatus('SERVER: dữ liệu dùng chung');
+                toast('Đã kết nối lại server.');
+            } else {
+                setSyncStatus('LOCAL: chưa kết nối server (dữ liệu local đang có, F5 để đồng bộ server)');
+            }
+        } catch {}
     }, 5000);
 </script>
 </body>
