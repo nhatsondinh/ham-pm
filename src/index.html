@@ -984,6 +984,8 @@
     let currentTab = 'dashboard';
     let openProjectId = null;
     let saveTimer = null;
+    let selectedRole = localStorage.getItem('HAM_PM_ROLE') || 'QUAN_LY';
+    let selectedActiveStaffId = localStorage.getItem('HAM_PM_ACTIVE_STAFF') || '';
 
     function scheduleSave() {
         clearTimeout(saveTimer);
@@ -1038,16 +1040,18 @@
 
     // ==================== ROLE & NAVIGATION ====================
     function setRole(role) {
+        selectedRole = role;
         state.role = role;
-        saveState();
+        try { localStorage.setItem('HAM_PM_ROLE', role); } catch {}
         renderHeader();
         renderAll();
         toast(`Đã chuyển vai trò: ${role.replace('_', ' ')}`);
     }
 
     function setActiveStaff(staffId) {
+        selectedActiveStaffId = staffId;
         state.activeStaffId = staffId;
-        saveState();
+        try { localStorage.setItem('HAM_PM_ACTIVE_STAFF', staffId); } catch {}
         renderAll();
     }
 
@@ -2157,16 +2161,29 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
     }
 
+    function applyLocalRoleSelection() {
+        state.role = ['SALES','QUAN_LY','NHAN_SU'].includes(selectedRole) ? selectedRole : 'QUAN_LY';
+        if (state.role === 'NHAN_SU' && Array.isArray(state.staff) && state.staff.length) {
+            state.activeStaffId = state.staff.some(s => s.id === selectedActiveStaffId) ? selectedActiveStaffId : (state.staff[0]?.id || '');
+            selectedActiveStaffId = state.activeStaffId;
+        } else if (state.role !== 'NHAN_SU') {
+            // keep selectedActiveStaffId in memory but don't force invalid value
+            if (!state.staff.some(s => s.id === state.activeStaffId)) state.activeStaffId = selectedActiveStaffId || '';
+        }
+    }
+
     async function loadStateFromServer() {
         try {
             const data = await apiFetch('/api/state');
             serverMode = true;
             state = normalizeState(data.state);
+            applyLocalRoleSelection();
             applyStateToUI();
             setSyncStatus('SERVER: dữ liệu dùng chung');
         } catch (err) {
             serverMode = false;
             state = loadStateLocal();
+            applyLocalRoleSelection();
             applyStateToUI();
             setSyncStatus('LOCAL: chưa kết nối server (chỉ lưu trên máy này)');
             // Không spam lỗi khi mở file trực tiếp; chỉ hiện nhắc nhẹ.
@@ -2182,6 +2199,7 @@
         try {
             const data = await apiFetch('/api/state', { method: 'PUT', body: JSON.stringify({ state }) });
             state = normalizeState(data.state || state);
+            applyLocalRoleSelection();
             setSyncStatus('SERVER: dữ liệu dùng chung');
         } catch (err) {
             serverMode = false;
@@ -2233,6 +2251,7 @@
                     throw new Error('Cấu trúc không hợp lệ');
                 }
                 state = normalizeState(parsed);
+                applyLocalRoleSelection();
                 await persistState();
                 renderHeader();
                 renderAll();
@@ -2253,6 +2272,7 @@
         if (!confirm(msg)) return;
         if (!serverMode) {
             state = normalizeState(getDefaultData());
+            applyLocalRoleSelection();
             saveStateLocal();
             renderHeader(); renderAll();
             closeModal('modal-detail'); closeModal('modal-create'); closeModal('modal-staff');
@@ -2262,6 +2282,7 @@
         try {
             const data = await apiFetch('/api/reset', { method: 'POST', body: '{}' });
             state = normalizeState(data.state);
+            applyLocalRoleSelection();
             renderHeader();
             renderAll();
             closeModal('modal-detail');
@@ -2343,6 +2364,7 @@
             if (localIsEmpty) {
                 serverMode = true;
                 state = normalizeState(data.state);
+                applyLocalRoleSelection();
                 applyStateToUI();
                 setSyncStatus('SERVER: dữ liệu dùng chung');
                 toast('Đã kết nối lại server.');
