@@ -1,25 +1,14 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'ham-pm.db');
+const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'state.json');
 const STATIC_DIR = path.join(__dirname, 'src');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
-
-const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec(`
-CREATE TABLE IF NOT EXISTS app_state (
-  id INTEGER PRIMARY KEY CHECK(id = 1),
-  data_json TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-`);
 
 function nowIso() {
   const d = new Date();
@@ -30,6 +19,11 @@ function nowStamp() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function todayStr() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 const PROJECT_TYPES = ['OCOP', 'Giảm nghèo', 'VietGAP', 'MSVT', 'Chuỗi giá trị', 'Khác'];
@@ -44,12 +38,6 @@ function getDefaultData() {
     projects: [],
     logs: []
   };
-}
-
-function todayStr() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function normalizeProjectData(p) {
@@ -112,29 +100,31 @@ function normalizeState(raw) {
   };
 }
 
+// Simple JSON-file storage (compatible with Node 16+)
+let stateCache = null;
 function readState() {
-  const row = db.prepare('SELECT data_json FROM app_state WHERE id = 1').get();
-  if (!row) {
-    const init = normalizeState(getDefaultData());
-    db.prepare('INSERT INTO app_state (id, data_json, updated_at) VALUES (1, ?, ?)').run(JSON.stringify(init), nowIso());
-    return init;
-  }
+  if (stateCache) return JSON.parse(JSON.stringify(stateCache));
   try {
-    return normalizeState(JSON.parse(row.data_json));
-  } catch {
-    const init = normalizeState(getDefaultData());
-    writeState(init);
-    return init;
+    if (fs.existsSync(DB_PATH)) {
+      const raw = fs.readFileSync(DB_PATH, 'utf8');
+      stateCache = normalizeState(JSON.parse(raw));
+      return JSON.parse(JSON.stringify(stateCache));
+    }
+  } catch (e) {
+    console.error('[HAM-PM] Failed to read state file, using default:', e.message);
   }
+  stateCache = normalizeState(getDefaultData());
+  writeState(stateCache);
+  return JSON.parse(JSON.stringify(stateCache));
 }
-
 function writeState(state) {
   const clean = normalizeState(state);
-  db.prepare('INSERT INTO app_state (id, data_json, updated_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET data_json=excluded.data_json, updated_at=excluded.updated_at')
-    .run(JSON.stringify(clean), nowIso());
-  return clean;
+  const tmp = DB_PATH + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(clean, null, 2), 'utf8');
+  fs.renameSync(tmp, DB_PATH);
+  stateCache = clean;
+  return JSON.parse(JSON.stringify(clean));
 }
-
 function addLog(state, level, text) {
   state.logs.unshift({ time: nowStamp(), level, text: String(text || '') });
   if (state.logs.length > 200) state.logs = state.logs.slice(0, 200);
@@ -262,9 +252,7 @@ function handleApi(req, res, url) {
       if (!name || !org) return json(res, 400, { ok: false, error: 'Thiếu tên dự án hoặc đơn vị chủ quản' });
       const id = makeProjectId(type, body.location || body.province || org, state.projects);
       const project = normalizeProjectData({
-        id,
-        name,
-        org,
+        id, name, org,
         location: safeText(body.location, 200),
         duration: safeText(body.duration, 200),
         type,
@@ -354,7 +342,6 @@ function serveStatic(req, res, url) {
   }
   fs.readFile(filePath, (err, data) => {
     if (err) {
-      // SPA-style fallback to index.html for non-API routes
       if (!reqPath.startsWith('/api/')) {
         fs.readFile(path.join(STATIC_DIR, 'index.html'), (e2, idx) => {
           if (e2) { res.writeHead(404); res.end('Not found'); return; }
@@ -394,5 +381,6 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[HAM-PM] Server running at http://${HOST}:${PORT}`);
+  console.log(`[HAM-PM] Open: http://localhost:${PORT}`);
   console.log(`[HAM-PM] Data file: ${DB_PATH}`);
 });
