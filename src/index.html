@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C:\HAM_PM> HAM_PM.EXE - Quản lý dự án v2.0</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0a0a0a;
+            --bg-panel: #111111;
+            --bg-panel-alt: #161616;
+            --border: #2a2a2a;
+            --border-bright: #00ff88;
+            --text: #e5e5e5;
+            --muted: #777777;
+            --green: #00ff88;
+            --cyan: #00d9ff;
+            --amber: #ffb800;
+            --red: #ff4d4d;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg-main);
+            color: var(--text);
+            font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        /* Subtle CRT scanline feel without hurting readability */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0.012) 0px,
+                rgba(255, 255, 255, 0.012) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            z-index: 9999;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0a0a0a; }
+        ::-webkit-scrollbar-thumb { background: #2a2a2a; border: 1px solid #1a1a1a; }
+        ::-webkit-scrollbar-thumb:hover { background: #00ff88; }
+
+        .app-shell {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            max-width: 1480px;
+            margin: 0 auto;
+            border-left: 1px solid var(--border);
+            border-right: 1px solid var(--border);
+            background: var(--bg-main);
+        }
+
+        /* Header / Titlebar */
+        .titlebar {
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border-bright);
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .title-text {
+            color: var(--green);
+            font-weight: 700;
+            font-size: 14px;
+            letter-spacing: 0.3px;
+        }
+
+        .controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Buttons & Inputs */
+        button, .btn {
+            font-family: inherit;
+            font-size: 12px;
+            background: var(--bg-panel);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 5px 10px;
+            cursor: pointer;
+            transition: all 0.12s ease;
+            white-space: nowrap;
+        }
+
+        button:hover:not(:disabled) {
+            border-color: var(--green);
+            color: var(--green);
+            background: rgba(0, 255, 136, 0.06);
+        }
+
+        button:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        .btn-green {
+            border-color: var(--green);
+            color: var(--green);
+            background: rgba(0, 255, 136, 0.08);
+            font-weight: 600;
+        }
+        .btn-green:hover:not(:disabled) {
+            background: var(--green);
+            color: #000;
+        }
+
+        .btn-cyan {
+            border-color: var(--cyan);
+            color: var(--cyan);
+            background: rgba(0, 217, 255, 0.08);
+        }
+        .btn-cyan:hover:not(:disabled) {
+            background: var(--cyan);
+            color: #000;
+        }
+
+        .btn-sm {
+            padding: 2px 6px;
+            font-size: 11px;
+        }
+
+        .drive-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #0d1614;
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            padding: 3px 8px;
+            font-size: 11.5px;
+            margin: 2px 4px 2px 0;
+            max-width: 100%;
+        }
+
+        .drive-chip a {
+            color: var(--green);
+            text-decoration: none;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 340px;
+        }
+
+        .drive-chip a:hover {
+            text-decoration: underline;
+        }
+
+        .btn-amber {
+            border-color: var(--amber);
+            color: var(--amber);
+            background: rgba(255, 184, 0, 0.08);
+        }
+        .btn-amber:hover:not(:disabled) {
+            background: var(--amber);
+            color: #000;
+        }
+
+        .btn-red {
+            border-color: var(--red);
+            color: var(--red);
+            background: rgba(255, 77, 77, 0.08);
+        }
+        .btn-red:hover:not(:disabled) {
+            background: var(--red);
+            color: #000;
+        }
+
+        .btn-active {
+            background: var(--green);
+            color: #000;
+            border-color: var(--green);
+            font-weight: 700;
+        }
+
+        input[type="text"],
+        input[type="date"],
+        input[type="number"],
+        input[type="range"],
+        select,
+        textarea {
+            font-family: inherit;
+            font-size: 12.5px;
+            background: #0d0d0d;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 9px;
+            outline: none;
+            width: 100%;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--green);
+        }
+
+        input[type="checkbox"] {
+            accent-color: var(--amber);
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+        }
+
+        /* Nav Tabs */
+        .tabbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #0e0e0e;
+            border-bottom: 1px solid var(--border);
+            padding: 0 14px;
+        }
+
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+        }
+
+        .tab-btn {
+            border: none;
+            border-bottom: 2px solid transparent;
+            background: transparent;
+            padding: 10px 14px;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .tab-btn:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .tab-btn.active {
+            color: var(--green);
+            border-bottom-color: var(--green);
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        .role-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 0;
+        }
+
+        .role-btn {
+            padding: 4px 9px;
+            font-size: 11.5px;
+        }
+
+        /* Main Area */
+        .main-content {
+            flex: 1;
+            padding: 16px 14px 80px;
+            overflow-x: hidden;
+        }
+
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* Box Panels */
+        .box {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            margin-bottom: 14px;
+        }
+
+        .box-header {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--bg-panel-alt);
+            color: var(--green);
+            font-weight: 700;
+            font-size: 12.5px;
+        }
+
+        .box-body {
+            padding: 12px;
+        }
+
+        /* Grids */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .kpi-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            padding: 12px;
+        }
+
+        .kpi-label {
+            color: var(--muted);
+            font-size: 11px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+
+        .kpi-value {
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        /* Colors */
+        .c-green { color: var(--green); }
+        .c-cyan { color: var(--cyan); }
+        .c-amber { color: var(--amber); }
+        .c-red { color: var(--red); }
+        .c-muted { color: var(--muted); }
+
+        /* Status badges */
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid currentColor;
+            white-space: nowrap;
+        }
+
+        .badge-CHO_DUYET { color: var(--amber); background: rgba(255, 184, 0, 0.08); }
+        .badge-CAN_BO_SUNG { color: var(--red); background: rgba(255, 77, 77, 0.08); }
+        .badge-DANG_THUC_HIEN { color: var(--cyan); background: rgba(0, 217, 255, 0.08); }
+        .badge-CHO_KIEM_TRA { color: var(--amber); background: rgba(255, 184, 0, 0.14); }
+        .badge-CAN_SUA_CHUA { color: var(--red); background: rgba(255, 77, 77, 0.14); }
+        .badge-HOAN_THANH { color: var(--green); background: rgba(0, 255, 136, 0.08); }
+
+        /* Tables */
+        .table-wrap {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--border);
+            padding: 8px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            color: var(--green);
+            background: #141414;
+            font-weight: 700;
+            white-space: nowrap;
+            border-top: 1px solid var(--border);
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        /* ASCII Bar */
+        .ascii-bar-row {
+            display: grid;
+            grid-template-columns: 145px 1fr 48px;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+
+        .ascii-track {
+            white-space: pre;
+            overflow: hidden;
+            letter-spacing: 0.5px;
+        }
+
+        /* Filters */
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .filter-bar > input[type="text"] { flex: 1; min-width: 200px; }
+        .filter-bar > select { width: auto; min-width: 150px; }
+
+        /* Log list */
+        .log-list {
+            max-height: 290px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+
+        .log-item {
+            padding: 6px 0;
+            border-bottom: 1px dashed #222;
+        }
+
+        /* Calendar */
+        .cal-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 4px;
+        }
+
+        .cal-head {
+            text-align: center;
+            padding: 6px;
+            color: var(--green);
+            background: #141414;
+            border: 1px solid var(--border);
+            font-weight: 700;
+            font-size: 11.5px;
+        }
+
+        .cal-cell {
+            min-height: 76px;
+            background: #0d0d0d;
+            border: 1px solid var(--border);
+            padding: 5px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            transition: border-color 0.12s ease;
+        }
+
+        .cal-cell:hover { border-color: var(--cyan); }
+        .cal-cell.selected { border-color: var(--green); background: rgba(0, 255, 136, 0.06); }
+        .cal-cell.empty { background: transparent; border-color: #161616; cursor: default; }
+
+        .cal-day-num {
+            font-size: 11.5px;
+            color: var(--muted);
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .cal-dot {
+            font-size: 10.5px;
+            padding: 1px 4px;
+            border: 1px solid currentColor;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Modals */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.82);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            z-index: 1000;
+        }
+
+        .modal-backdrop.open { display: flex; }
+
+        .modal {
+            width: 100%;
+            max-width: 820px;
+            max-height: 92vh;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-bright);
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 32px rgba(0, 255, 136, 0.12);
+        }
+
+        .modal-body {
+            padding: 14px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .form-full { grid-column: 1 / -1; }
+
+        @media (max-width: 680px) {
+            .form-grid { grid-template-columns: 1fr; }
+        }
+
+        label.field-label {
+            display: block;
+            color: var(--cyan);
+            font-size: 11.5px;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        /* CMD Footer Prompt */
+        .cmd-footer {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 1480px;
+            background: #0d0d0d;
+            border-top: 1px solid var(--border-bright);
+            border-left: 1px solid var(--border);
+            border-right: 1px solid var(--border);
+            padding: 8px 14px;
+            z-index: 500;
+        }
+
+        .cmd-output {
+            font-size: 11.5px;
+            color: var(--muted);
+            margin-bottom: 4px;
+            white-space: pre-wrap;
+            max-height: 80px;
+            overflow-y: auto;
+        }
+
+        .cmd-input-line {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cmd-prompt {
+            color: var(--green);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .cmd-input-line input {
+            border: none;
+            background: transparent;
+            color: var(--text);
+            padding: 2px 0;
+            font-size: 13px;
+        }
+
+        .cmd-input-line input:focus {
+            border: none;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 14px;
+            right: 14px;
+            background: #0e0e0e;
+            border: 1px solid var(--green);
+            color: var(--green);
+            padding: 8px 14px;
+            font-size: 12px;
+            z-index: 2000;
+            display: none;
+            box-shadow: 0 0 18px rgba(0, 255, 136, 0.2);
+        }
+
+        .toast.show { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <!-- TOP TITLEBAR -->
+    <header class="titlebar">
+        <div class="title-text">C:\HAM_PM&gt; HAM_PM.EXE - Quản lý dự án v2.0</div>
+        <div class="controls-row">
+            <button type="button" onclick="exportJSON()" title="Xuất dữ liệu ra file JSON">[XUẤT JSON]</button>
+            <button type="button" onclick="document.getElementById('import-file').click()" title="Nhập dữ liệu từ file JSON">[NHẬP JSON]</button>
+            <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJSON(event)">
+            <button type="button" class="btn-amber" onclick="resetSampleData()" title="Khôi phục dữ liệu mẫu">[RESET MẪU]</button>
+        </div>
+    </header>
+
+    <!-- TABBAR + ROLE SWITCHER -->
+    <nav class="tabbar">
+        <div class="tabs">
+            <button type="button" class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">[1] DASHBOARD</button>
+            <button type="button" class="tab-btn" data-tab="duan" onclick="switchTab('duan')">[2] DỰ ÁN</button>
+            <button type="button" class="tab-btn" data-tab="nhansu" onclick="switchTab('nhansu')">[3] NHÂN SỰ</button>
+            <button type="button" class="tab-btn" data-tab="lich" onclick="switchTab('lich')">[4] LỊCH</button>
+        </div>
+        <div class="role-bar">
+            <span class="c-muted" style="font-size:11.5px;">VAI TRÒ:</span>
+            <button type="button" class="role-btn" data-role="SALES" onclick="setRole('SALES')">SALES</button>
+            <button type="button" class="role-btn" data-role="QUAN_LY" onclick="setRole('QUAN_LY')">QUẢN LÝ</button>
+            <button type="button" class="role-btn" data-role="NHAN_SU" onclick="setRole('NHAN_SU')">NHÂN SỰ</button>
+            <select id="active-staff-select" style="width:auto; min-width:190px; display:none; padding:4px 8px; font-size:11.5px;" onchange="setActiveStaff(this.value)"></select>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+        <!-- TAB 1: DASHBOARD -->
+        <section id="view-dashboard" class="view active">
+            <div class="kpi-grid" id="kpi-container"></div>
+
+            <div class="grid-2">
+                <div class="box">
+                    <div class="box-header">
+                        <span>┌─ PHÂN BỔ THEO TRẠNG THÁI</span>
+                        <span class="c-muted">ASCII BAR</span>
+                    </div>
+                    <div class="box-body" id="chart-status"></div>
+                </div>
+                <div class="box">
+                    <div class="box-header">
+                        <span>┌─ PHÂN BỔ THEO LOẠI DỰ ÁN</span>
+                        <span class="c-muted">ASCII BAR</span>
+                    </div>
+                    <div class="box-body" id="chart-type"></div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="box">
+                    <div class="box-header">
+                        <span id="role-todo-title">┌─ VIỆC CẦN LÀM THEO VAI TRÒ</span>
+                        <button type="button" class="btn-green" id="quick-create-btn" onclick="openCreateModal()">[+ TẠO DỰ ÁN]</button>
+                    </div>
+                    <div class="box-body" id="role-todo-list"></div>
+                </div>
+                <div class="box">
+                    <div class="box-header">
+                        <span>┌─ SYSTEM LOG</span>
+                        <span class="c-muted">THÔNG BÁO MỚI NHẤT</span>
+                    </div>
+                    <div class="box-body log-list" id="system-log-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: DỰ ÁN -->
+        <section id="view-duan" class="view">
+            <div class="box">
+                <div class="box-header">
+                    <span>┌─ DANH SÁCH DỰ ÁN</span>
+                    <button type="button" class="btn-green" onclick="openCreateModal()">[+ TẠO DỰ ÁN MỚI]</button>
+                </div>
+                <div class="box-body">
+                    <div class="filter-bar">
+                        <input type="text" id="filter-search" placeholder="> Tìm theo mã DA, tên dự án, đơn vị, địa điểm..." oninput="renderProjectsTable()">
+                        <select id="filter-status" onchange="renderProjectsTable()">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="CHO_DUYET">Chờ duyệt</option>
+                            <option value="CAN_BO_SUNG">Cần bổ sung</option>
+                            <option value="DANG_THUC_HIEN">Đang thực hiện</option>
+                            <option value="CHO_KIEM_TRA">Chờ kiểm tra</option>
+                            <option value="CAN_SUA_CHUA">Cần sửa chữa</option>
+                            <option value="HOAN_THANH">Hoàn thành</option>
+                        </select>
+                        <select id="filter-type" onchange="renderProjectsTable()">
+                            <option value="">Tất cả loại dự án</option>
+                            <option value="OCOP">OCOP</option>
+                            <option value="Giảm nghèo">Giảm nghèo</option>
+                            <option value="VietGAP">VietGAP</option>
+                            <option value="MSVT">MSVT</option>
+                            <option value="Chuỗi giá trị">Chuỗi giá trị</option>
+                            <option value="Khác">Khác</option>
+                        </select>
+                        <select id="filter-staff" onchange="renderProjectsTable()">
+                            <option value="">Tất cả nhân sự</option>
+                        </select>
+                        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px;" class="c-amber">
+                            <input type="checkbox" id="filter-blocker" onchange="renderProjectsTable()">
+                            Chỉ hiện có vướng mắc
+                        </label>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Mã DA</th>
+                                    <th>Tên dự án</th>
+                                    <th>Đơn vị chủ quản</th>
+                                    <th>Loại</th>
+                                    <th>Nhân sự</th>
+                                    <th>Hạn nộp</th>
+                                    <th>Tiến độ</th>
+                                    <th>Drive SP</th>
+                                    <th>Trạng thái</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="projects-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: NHÂN SỰ -->
+        <section id="view-nhansu" class="view">
+            <div class="box">
+                <div class="box-header">
+                    <span>┌─ DANH SÁCH &amp; THỐNG KÊ NHÂN SỰ</span>
+                    <button type="button" class="btn-green" onclick="openAddStaffModal()">[+ THÊM NHÂN SỰ]</button>
+                </div>
+                <div class="box-body">
+                    <div class="grid-3" id="staff-cards" style="margin-bottom:14px;"></div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Mã</th>
+                                    <th>Họ tên</th>
+                                    <th>Chức vụ</th>
+                                    <th>Tổng DA</th>
+                                    <th>Đang làm</th>
+                                    <th>Vướng mắc</th>
+                                    <th>Chờ kiểm tra</th>
+                                    <th>Hoàn thành</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="staff-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="box" id="staff-detail-box" style="display:none;">
+                <div class="box-header">
+                    <span id="staff-detail-title">┌─ DỰ ÁN ĐANG PHỤ TRÁCH</span>
+                    <button type="button" onclick="document.getElementById('staff-detail-box').style.display='none'">[ĐÓNG]</button>
+                </div>
+                <div class="box-body" id="staff-detail-body"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: LỊCH -->
+        <section id="view-lich" class="view">
+            <div class="box">
+                <div class="box-header">
+                    <span id="cal-title">┌─ LỊCH HẠN NỘP - THÁNG 12/2026</span>
+                    <div class="controls-row">
+                        <button type="button" onclick="changeMonth(-1)">[ &lt; ]</button>
+                        <button type="button" onclick="jumpToDec2026()">[12/2026]</button>
+                        <button type="button" onclick="changeMonth(1)">[ &gt; ]</button>
+                    </div>
+                </div>
+                <div class="box-body">
+                    <div style="display:flex; flex-wrap:wrap; gap:14px; margin-bottom:10px; font-size:11.5px;">
+                        <span class="c-red">■ Quá hạn</span>
+                        <span class="c-amber">■ Sắp đến hạn (&le; 7 ngày)</span>
+                        <span class="c-cyan">■ Đang thực hiện / Chờ duyệt</span>
+                        <span class="c-green">■ Hoàn thành</span>
+                    </div>
+                    <div class="cal-grid" id="cal-header">
+                        <div class="cal-head">T2</div>
+                        <div class="cal-head">T3</div>
+                        <div class="cal-head">T4</div>
+                        <div class="cal-head">T5</div>
+                        <div class="cal-head">T6</div>
+                        <div class="cal-head">T7</div>
+                        <div class="cal-head">CN</div>
+                    </div>
+                    <div class="cal-grid" id="cal-body" style="margin-top:4px;"></div>
+                </div>
+            </div>
+
+            <div class="box">
+                <div class="box-header">
+                    <span id="cal-selected-title">┌─ DỰ ÁN ĐẾN HẠN NỘP TRONG NGÀY</span>
+                </div>
+                <div class="box-body" id="cal-selected-list">
+                    <span class="c-muted">&gt; Bấm vào một ngày trên lịch để xem danh sách dự án đến hạn nộp.</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- INTERACTIVE CMD PROMPT FOOTER -->
+    <footer class="cmd-footer">
+        <div class="cmd-output" id="cmd-output">Gõ "help" để xem danh sách lệnh nhanh (hoặc thao tác bằng chuột).</div>
+        <div class="cmd-input-line">
+            <span class="cmd-prompt">C:\HAM_PM&gt;</span>
+            <input type="text" id="cmd-input" placeholder="help | dashboard | duan | nhansu | lich | new | clear" autocomplete="off">
+        </div>
+    </footer>
+</div>
+
+<!-- MODAL: TẠO DỰ ÁN (SALES) -->
+<div class="modal-backdrop" id="modal-create">
+    <div class="modal">
+        <div class="box-header">
+            <span>┌─ [SALES] TẠO DỰ ÁN MỚI</span>
+            <button type="button" onclick="closeModal('modal-create')">[X ĐÓNG]</button>
+        </div>
+        <form class="modal-body" id="form-create" onsubmit="handleCreateProject(event)">
+            <div class="form-grid">
+                <div class="form-full">
+                    <label class="field-label">Tên dự án *</label>
+                    <input type="text" id="f-name" required placeholder="VD: Bột ngũ cốc cao cấp OCOP...">
+                </div>
+                <div>
+                    <label class="field-label">Đơn vị chủ quản *</label>
+                    <input type="text" id="f-org" required placeholder="VD: HTX Nông nghiệp sạch...">
+                </div>
+                <div>
+                    <label class="field-label">Loại dự án *</label>
+                    <select id="f-type" required>
+                        <option value="OCOP">OCOP</option>
+                        <option value="Giảm nghèo">Giảm nghèo</option>
+                        <option value="VietGAP">VietGAP</option>
+                        <option value="MSVT">MSVT</option>
+                        <option value="Chuỗi giá trị">Chuỗi giá trị</option>
+                        <option value="Khác">Khác</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="field-label">Địa điểm thực hiện</label>
+                    <input type="text" id="f-location" placeholder="VD: Liên Chiểu, Đà Nẵng">
+                </div>
+                <div>
+                    <label class="field-label">Thời gian nộp (Deadline)</label>
+                    <input type="date" id="f-deadline">
+                </div>
+                <div class="form-full">
+                    <label class="field-label">Thời gian thực hiện (từ ngày - đến ngày / mô tả)</label>
+                    <input type="text" id="f-duration" placeholder="VD: 01/12/2026 - 25/12/2026">
+                </div>
+                <div class="form-full">
+                    <label class="field-label">Hồ sơ yêu cầu</label>
+                    <textarea id="f-docs" rows="2" placeholder="VD: ĐKKD, mẫu sản phẩm, phiếu kiểm nghiệm, đơn đăng ký..."></textarea>
+                </div>
+                <div class="form-full">
+                    <label class="field-label">Lưu ý khác</label>
+                    <textarea id="f-note" rows="2" placeholder="Các yêu cầu đặc biệt từ khách hàng / địa phương..."></textarea>
+                </div>
+            </div>
+            <div style="margin-top:14px; display:flex; justify-content:flex-end; gap:8px;">
+                <button type="button" onclick="closeModal('modal-create')">[HỦY]</button>
+                <button type="submit" class="btn-green">[GỬI QUẢN LÝ DUYỆT]</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: XEM / XỬ LÝ DỰ ÁN -->
+<div class="modal-backdrop" id="modal-detail">
+    <div class="modal">
+        <div class="box-header">
+            <span id="detail-header-title">┌─ CHI TIẾT DỰ ÁN</span>
+            <button type="button" onclick="closeModal('modal-detail')">[X ĐÓNG]</button>
+        </div>
+        <div class="modal-body" id="detail-body"></div>
+    </div>
+</div>
+
+<!-- MODAL: THÊM NHÂN SỰ -->
+<div class="modal-backdrop" id="modal-staff">
+    <div class="modal" style="max-width:460px;">
+        <div class="box-header">
+            <span>┌─ THÊM NHÂN SỰ MỚI</span>
+            <button type="button" onclick="closeModal('modal-staff')">[X ĐÓNG]</button>
+        </div>
+        <form class="modal-body" onsubmit="handleAddStaff(event)">
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <div>
+                    <label class="field-label">Mã nhân sự *</label>
+                    <input type="text" id="s-id" required placeholder="VD: HAM-05">
+                </div>
+                <div>
+                    <label class="field-label">Họ tên *</label>
+                    <input type="text" id="s-name" required placeholder="VD: Nguyễn Văn A">
+                </div>
+                <div>
+                    <label class="field-label">Chức vụ *</label>
+                    <input type="text" id="s-role" required placeholder="VD: Kỹ thuật">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+                    <button type="button" onclick="closeModal('modal-staff')">[HỦY]</button>
+                    <button type="submit" class="btn-green">[LƯU NHÂN SỰ]</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    const STORAGE_KEY = 'HAM_PM_CMD_V2';
+    const TODAY_STR = '2026-12-21';
+
+    const STATUS_META = {
+        CHO_DUYET: { label: 'Chờ duyệt', color: 'var(--amber)' },
+        CAN_BO_SUNG: { label: 'Cần bổ sung', color: 'var(--red)' },
+        DANG_THUC_HIEN: { label: 'Đang thực hiện', color: 'var(--cyan)' },
+        CHO_KIEM_TRA: { label: 'Chờ kiểm tra', color: 'var(--amber)' },
+        CAN_SUA_CHUA: { label: 'Cần sửa chữa', color: 'var(--red)' },
+        HOAN_THANH: { label: 'Hoàn thành', color: 'var(--green)' }
+    };
+
+    const PROJECT_TYPES = ['OCOP', 'Giảm nghèo', 'VietGAP', 'MSVT', 'Chuỗi giá trị', 'Khác'];
+
+    function getDefaultData() {
+        return {
+            role: 'QUAN_LY',
+            activeStaffId: 'HAM-04',
+            calYear: 2026,
+            calMonth: 11, // 0-indexed: 11 = Tháng 12
+            selectedDate: '2026-12-21',
+            staff: [
+                { id: 'HAM-01', name: 'Mai Hoàng Sơn', title: 'Giám đốc' },
+                { id: 'HAM-02', name: 'Phan Tiến Dủng', title: 'Phó Giám đốc' },
+                { id: 'HAM-03', name: 'Đỗ Hữu Anh Thảo', title: 'Hành chính' },
+                { id: 'HAM-04', name: 'Đinh Nhật Sơn', title: 'Kỹ thuật' }
+            ],
+            projects: [
+                {
+                    id: 'DA-001',
+                    name: 'Bột ngũ cốc cao cấp OCOP',
+                    org: 'HTX Nông sản Quan Nam - Đà Nẵng',
+                    location: 'Liên Chiểu, Đà Nẵng',
+                    duration: '05/12/2026 - 24/12/2026',
+                    type: 'OCOP',
+                    deadline: '2026-12-24',
+                    docs: 'ĐKKD, mẫu bao bì, phiếu kiểm nghiệm ATTP, hồ sơ tự công bố',
+                    note: 'Khách hàng muốn đánh giá 3 sao trong đợt cuối năm.',
+                    status: 'DANG_THUC_HIEN',
+                    assignedTo: 'HAM-04',
+                    managerNote: 'Ưu tiên hoàn thiện bộ thuyết minh trước 22/12.',
+                    progress: 60,
+                    hasBlocker: false,
+                    driveLinks: [
+                        { url: 'https://drive.google.com/drive/folders/1AbC_OCOP_QuanNam_2026', label: 'Thư mục hồ sơ & bao bì OCOP', by: 'HAM-04', time: '2026-12-16 14:20' }
+                    ],
+                    feedbacks: [
+                        { time: '2026-12-16 14:20', by: 'HAM-04 Đinh Nhật Sơn', type: 'TIẾN ĐỘ', text: 'Đã xong phần bao bì và hồ sơ pháp lý, đang viết thuyết minh.', resolved: true }
+                    ],
+                    audit: [
+                        { time: '2026-12-05 09:00', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
+                        { time: '2026-12-05 10:15', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-04 Đinh Nhật Sơn.' },
+                        { time: '2026-12-16 14:20', by: 'HAM-04', action: 'Cập nhật tiến độ 60%.' }
+                    ]
+                },
+                {
+                    id: 'DA-002',
+                    name: 'Báo cáo tập huấn Gà',
+                    org: 'UBND xã Xuân Phú - Đà Nẵng',
+                    location: 'Xã Xuân Phú, Đà Nẵng',
+                    duration: '01/12/2026 - 18/12/2026',
+                    type: 'Giảm nghèo',
+                    deadline: '2026-12-18',
+                    docs: 'Danh sách học viên, ảnh tập huấn, biên bản nghiệm thu, giáo trình',
+                    note: 'Thuộc chương trình mục tiêu quốc gia giảm nghèo bền vững.',
+                    status: 'DANG_THUC_HIEN',
+                    assignedTo: 'HAM-02',
+                    managerNote: 'Rà soát kỹ chữ ký xác nhận của địa phương.',
+                    progress: 45,
+                    hasBlocker: true,
+                    feedbacks: [
+                        { time: '2026-12-17 16:40', by: 'HAM-02 Phan Tiến Dủng', type: 'VƯỚNG MẮC', text: 'Thiếu danh sách ký nhận bồi dưỡng của 4 hộ dân, đã gọi UBND xã chưa phản hồi.', resolved: false }
+                    ],
+                    audit: [
+                        { time: '2026-12-01 08:30', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
+                        { time: '2026-12-01 09:45', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-02 Phan Tiến Dủng.' },
+                        { time: '2026-12-17 16:40', by: 'HAM-02', action: 'Báo VƯỚNG MẮC: Thiếu danh sách ký nhận của 4 hộ dân.' }
+                    ]
+                },
+                {
+                    id: 'DA-003',
+                    name: 'Báo cáo tập huấn Lúa',
+                    org: 'UBND xã Xuân Phú - Đà Nẵng',
+                    location: 'Xã Xuân Phú, Đà Nẵng',
+                    duration: '02/12/2026 - 22/12/2026',
+                    type: 'Giảm nghèo',
+                    deadline: '2026-12-22',
+                    docs: 'Giáo trình kỹ thuật lúa, danh sách hộ tham gia, ảnh lớp học',
+                    note: 'Cần in 02 bộ đóng quyển.',
+                    status: 'CHO_KIEM_TRA',
+                    assignedTo: 'HAM-04',
+                    managerNote: 'Kiểm tra kỹ số liệu diện tích canh tác.',
+                    progress: 100,
+                    hasBlocker: false,
+                    driveLinks: [
+                        { url: 'https://drive.google.com/file/d/1XyZ_TapHuanLua_Final_2026/view', label: 'Báo cáo tập huấn Lúa (Bản trình duyệt)', by: 'HAM-04', time: '2026-12-20 17:10' }
+                    ],
+                    feedbacks: [
+                        { time: '2026-12-20 17:10', by: 'HAM-04 Đinh Nhật Sơn', type: 'HOÀN THÀNH', text: 'Đã hoàn thiện 100% báo cáo và phụ lục, kính trình Quản lý kiểm tra.', resolved: true }
+                    ],
+                    audit: [
+                        { time: '2026-12-02 09:00', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
+                        { time: '2026-12-02 11:00', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-04 Đinh Nhật Sơn.' },
+                        { time: '2026-12-20 17:10', by: 'HAM-04', action: 'Cập nhật tiến độ 100% và gửi Quản lý kiểm tra.' }
+                    ]
+                },
+                {
+                    id: 'DA-004',
+                    name: 'Chứng nhận VietGAP Rau ăn lá',
+                    org: 'HTX Rau sạch Hòa Vang',
+                    location: 'Hòa Vang, Đà Nẵng',
+                    duration: '15/12/2026 - 29/12/2026',
+                    type: 'VietGAP',
+                    deadline: '2026-12-29',
+                    docs: 'Sổ nhật ký đồng ruộng, sơ đồ vùng trồng, mẫu nước & đất',
+                    note: 'Khách mới ký HĐ, cần phân công khảo sát sớm.',
+                    status: 'CHO_DUYET',
+                    assignedTo: '',
+                    managerNote: '',
+                    progress: 0,
+                    hasBlocker: false,
+                    feedbacks: [],
+                    audit: [
+                        { time: '2026-12-21 08:15', by: 'SALES', action: 'Tạo dự án mới và gửi Quản lý duyệt.' }
+                    ]
+                },
+                {
+                    id: 'DA-005',
+                    name: 'Mã số vùng trồng (MSVT) Bưởi da xanh',
+                    org: 'Tổ hợp tác Cây ăn quả A Vương',
+                    location: 'Hòa Bắc, Đà Nẵng',
+                    duration: '10/11/2026 - 10/12/2026',
+                    type: 'MSVT',
+                    deadline: '2026-12-10',
+                    docs: 'Tọa độ GPS, sổ theo dõi sâu bệnh, biên bản kiểm tra hiện trường',
+                    note: 'Hồ sơ nộp Chi cục Trồng trọt & BVTV.',
+                    status: 'HOAN_THANH',
+                    assignedTo: 'HAM-03',
+                    managerNote: 'Đã bàn giao bản cứng cho chủ thể.',
+                    progress: 100,
+                    hasBlocker: false,
+                    driveLinks: [
+                        { url: 'https://drive.google.com/drive/folders/1MSVT_BuoiDaXanh_BanGiao', label: 'Hồ sơ MSVT bàn giao', by: 'HAM-03', time: '2026-12-09 15:00' }
+                    ],
+                    feedbacks: [],
+                    audit: [
+                        { time: '2026-11-10 09:00', by: 'SALES', action: 'Tạo dự án và gửi Quản lý duyệt.' },
+                        { time: '2026-11-10 10:30', by: 'QUẢN LÝ', action: 'Duyệt & giao việc cho HAM-03 Đỗ Hữu Anh Thảo.' },
+                        { time: '2026-12-09 15:00', by: 'HAM-03', action: 'Cập nhật 100% và gửi kiểm tra.' },
+                        { time: '2026-12-10 10:00', by: 'QUẢN LÝ', action: 'Phê duyệt HOÀN THÀNH.' }
+                    ]
+                }
+            ],
+            logs: [
+                { time: '2026-12-21 08:15', level: 'WARN', text: '[SALES] Gửi duyệt dự án mới DA-004: Chứng nhận VietGAP Rau ăn lá.' },
+                { time: '2026-12-20 17:10', level: 'INFO', text: '[HAM-04] Đã đạt 100% và gửi kiểm tra DA-003: Báo cáo tập huấn Lúa.' },
+                { time: '2026-12-17 16:40', level: 'ERR', text: '[HAM-02] BÁO VƯỚNG MẮC tại DA-002: Thiếu danh sách ký nhận của 4 hộ dân.' },
+                { time: '2026-12-16 14:20', level: 'INFO', text: '[HAM-04] Cập nhật tiến độ 60% cho DA-001: Bột ngũ cốc cao cấp OCOP.' },
+                { time: '2026-12-10 10:00', level: 'OK', text: '[QUẢN LÝ] Phê duyệt HOÀN THÀNH DA-005: MSVT Bưởi da xanh.' }
+            ]
+        };
+    }
+
+    let state = loadState();
+    let currentTab = 'dashboard';
+    let openProjectId = null;
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return normalizeState(getDefaultData());
+            const parsed = JSON.parse(raw);
+            return normalizeState(parsed);
+        } catch (e) {
+            return normalizeState(getDefaultData());
+        }
+    }
+
+    function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function nowStamp() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function addLog(level, text) {
+        state.logs.unshift({ time: nowStamp(), level, text });
+        if (state.logs.length > 60) state.logs.pop();
+    }
+
+    function toast(msg, color = 'var(--green)') {
+        const el = document.getElementById('toast');
+        el.textContent = `> ${msg}`;
+        el.style.borderColor = color;
+        el.style.color = color;
+        el.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function esc(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function asciiBar(pct, width = 10) {
+        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+        const filled = Math.round((clamped / 100) * width);
+        return `[${'█'.repeat(filled)}${'░'.repeat(width - filled)}] ${clamped}%`;
+    }
+
+    function staffLabel(id) {
+        if (!id) return '<span class="c-muted">Chưa giao</span>';
+        const s = state.staff.find(x => x.id === id);
+        return s ? `${s.id} ${esc(s.name)}` : esc(id);
+    }
+
+    function statusBadge(status) {
+        const meta = STATUS_META[status] || { label: status, color: 'var(--muted)' };
+        return `<span class="badge badge-${esc(status)}">${esc(meta.label)}</span>`;
+    }
+
+    // ==================== ROLE & NAVIGATION ====================
+    function setRole(role) {
+        state.role = role;
+        saveState();
+        renderHeader();
+        renderAll();
+        toast(`Đã chuyển vai trò: ${role.replace('_', ' ')}`);
+    }
+
+    function setActiveStaff(staffId) {
+        state.activeStaffId = staffId;
+        saveState();
+        renderAll();
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+        document.querySelectorAll('.view').forEach(v => {
+            v.classList.toggle('active', v.id === `view-${tab}`);
+        });
+        renderAll();
+    }
+
+    function renderHeader() {
+        document.querySelectorAll('.role-btn').forEach(btn => {
+            btn.classList.toggle('btn-active', btn.dataset.role === state.role);
+        });
+        const sel = document.getElementById('active-staff-select');
+        sel.style.display = state.role === 'NHAN_SU' ? 'inline-block' : 'none';
+        sel.innerHTML = state.staff.map(s =>
+            `<option value="${esc(s.id)}" ${s.id === state.activeStaffId ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)}</option>`
+        ).join('');
+    }
+
+    // ==================== RENDER DASHBOARD ====================
+    function renderDashboard() {
+        const total = state.projects.length;
+        const choDuyet = state.projects.filter(p => p.status === 'CHO_DUYET' || p.status === 'CAN_BO_SUNG').length;
+        const dangLam = state.projects.filter(p => p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA').length;
+        const vuongMac = state.projects.filter(p => p.hasBlocker).length;
+        const choKiemTra = state.projects.filter(p => p.status === 'CHO_KIEM_TRA').length;
+        const hoanThanh = state.projects.filter(p => p.status === 'HOAN_THANH').length;
+
+        const kpis = [
+            { label: 'Tổng dự án', val: total, cls: 'c-green' },
+            { label: 'Chờ duyệt', val: choDuyet, cls: 'c-amber' },
+            { label: 'Đang thực hiện', val: dangLam, cls: 'c-cyan' },
+            { label: 'Vướng mắc', val: vuongMac, cls: 'c-red' },
+            { label: 'Chờ kiểm tra', val: choKiemTra, cls: 'c-amber' },
+            { label: 'Hoàn thành', val: hoanThanh, cls: 'c-green' }
+        ];
+
+        document.getElementById('kpi-container').innerHTML = kpis.map(k => `
+            <div class="kpi-card">
+                <div class="kpi-label">${k.label}</div>
+                <div class="kpi-value ${k.cls}">${String(k.val).padStart(2, '0')}</div>
+            </div>
+        `).join('');
+
+        // Status ASCII bar chart
+        const statusOrder = ['CHO_DUYET', 'CAN_BO_SUNG', 'DANG_THUC_HIEN', 'CHO_KIEM_TRA', 'CAN_SUA_CHUA', 'HOAN_THANH'];
+        document.getElementById('chart-status').innerHTML = statusOrder.map(st => {
+            const count = state.projects.filter(p => p.status === st).length;
+            const pct = total ? Math.round((count / total) * 100) : 0;
+            const filled = total ? Math.round((count / total) * 16) : 0;
+            const bar = '█'.repeat(filled) + '░'.repeat(16 - filled);
+            return `
+                <div class="ascii-bar-row">
+                    <span>${STATUS_META[st].label}</span>
+                    <span class="ascii-track" style="color:${STATUS_META[st].color};">${bar}</span>
+                    <span style="text-align:right;">${count} (${pct}%)</span>
+                </div>
+            `;
+        }).join('');
+
+        // Type ASCII bar chart
+        document.getElementById('chart-type').innerHTML = PROJECT_TYPES.map(t => {
+            const count = state.projects.filter(p => p.type === t).length;
+            const pct = total ? Math.round((count / total) * 100) : 0;
+            const filled = total ? Math.round((count / total) * 16) : 0;
+            const bar = '█'.repeat(filled) + '░'.repeat(16 - filled);
+            return `
+                <div class="ascii-bar-row">
+                    <span>${esc(t)}</span>
+                    <span class="ascii-track c-cyan">${bar}</span>
+                    <span style="text-align:right;">${count} (${pct}%)</span>
+                </div>
+            `;
+        }).join('');
+
+        // Role TODO list
+        const todoTitle = document.getElementById('role-todo-title');
+        const quickCreate = document.getElementById('quick-create-btn');
+        let todoProjects = [];
+
+        if (state.role === 'SALES') {
+            todoTitle.textContent = '┌─ VIỆC CẦN LÀM [SALES]';
+            quickCreate.style.display = 'inline-block';
+            todoProjects = state.projects.filter(p => p.status === 'CAN_BO_SUNG' || p.status === 'CHO_DUYET');
+        } else if (state.role === 'QUAN_LY') {
+            todoTitle.textContent = '┌─ VIỆC CẦN LÀM [QUẢN LÝ]';
+            quickCreate.style.display = 'none';
+            todoProjects = state.projects.filter(p => p.status === 'CHO_DUYET' || p.status === 'CHO_KIEM_TRA' || p.hasBlocker);
+        } else {
+            const stf = state.staff.find(s => s.id === state.activeStaffId);
+            todoTitle.textContent = `┌─ VIỆC CẦN LÀM [${stf ? stf.id + ' ' + stf.name : 'NHÂN SỰ'}]`;
+            quickCreate.style.display = 'none';
+            todoProjects = state.projects.filter(p => p.assignedTo === state.activeStaffId && p.status !== 'HOAN_THANH');
+        }
+
+        const todoEl = document.getElementById('role-todo-list');
+        if (!todoProjects.length) {
+            todoEl.innerHTML = `<div class="c-muted">&gt; Không có việc tồn đọng cho vai trò hiện tại.</div>`;
+        } else {
+            todoEl.innerHTML = todoProjects.map(p => `
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px dashed #222;">
+                    <div>
+                        <span class="c-green">${esc(p.id)}</span>
+                        <strong>${esc(p.name)}</strong>
+                        ${p.hasBlocker ? '<span class="c-red">[VƯỚNG MẮC]</span>' : ''}
+                        <div class="c-muted" style="font-size:11px;">${statusBadge(p.status)} | Tiến độ: ${p.progress}% | Hạn: ${esc(p.deadline || 'Chưa đặt')}</div>
+                    </div>
+                    <button type="button" class="btn-cyan" onclick="openProjectDetail('${esc(p.id)}')">[XỬ LÝ]</button>
+                </div>
+            `).join('');
+        }
+
+        // System Log
+        const logEl = document.getElementById('system-log-list');
+        const logs = Array.isArray(state.logs) ? state.logs : [];
+        logEl.innerHTML = logs.slice(0, 20).map(l => {
+            const level = String(l?.level || 'INFO');
+            const cls = level === 'ERR' ? 'c-red' : level === 'WARN' ? 'c-amber' : level === 'OK' ? 'c-green' : 'c-cyan';
+            return `<div class="log-item"><span class="c-muted">[${esc(l?.time || '')}]</span> <span class="${cls}">${esc(l?.text || '')}</span></div>`;
+        }).join('') || '<div class="c-muted">&gt; Chưa có nhật ký.</div>';
+    }
+
+    // ==================== RENDER PROJECTS TABLE ====================
+    function renderProjectsTable() {
+        const staffFilter = document.getElementById('filter-staff');
+        const currentStaffVal = staffFilter.value;
+        staffFilter.innerHTML = '<option value="">Tất cả nhân sự</option>' + state.staff.map(s =>
+            `<option value="${esc(s.id)}">${esc(s.id)} ${esc(s.name)}</option>`
+        ).join('');
+        staffFilter.value = currentStaffVal;
+
+        const q = document.getElementById('filter-search').value.trim().toLowerCase();
+        const st = document.getElementById('filter-status').value;
+        const tp = document.getElementById('filter-type').value;
+        const sf = document.getElementById('filter-staff').value;
+        const onlyBlocker = document.getElementById('filter-blocker').checked;
+
+        const list = state.projects.filter(p => {
+            if (st && p.status !== st) return false;
+            if (tp && p.type !== tp) return false;
+            if (sf && p.assignedTo !== sf) return false;
+            if (onlyBlocker && !p.hasBlocker) return false;
+            if (q) {
+                const hay = `${p.id} ${p.name} ${p.org} ${p.location} ${p.type}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        const tbody = document.getElementById('projects-tbody');
+        if (!list.length) {
+            tbody.innerHTML = `<tr><td colspan="10" class="c-muted" style="text-align:center; padding:18px;">&gt; Không tìm thấy dự án phù hợp bộ lọc.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = list.map(p => {
+            const overdue = p.deadline && p.deadline < TODAY_STR && p.status !== 'HOAN_THANH';
+            const linkCount = Array.isArray(p.driveLinks) ? p.driveLinks.length : 0;
+            const firstUrl = linkCount ? p.driveLinks[0].url : '';
+            const driveCell = linkCount
+                ? `<a href="${esc(firstUrl)}" target="_blank" rel="noopener noreferrer" class="c-green" style="text-decoration:none;">[${linkCount} LINK]</a>`
+                : `<span class="c-muted">---</span>`;
+            return `
+                <tr>
+                    <td class="c-green" style="white-space:nowrap;">${esc(p.id)}</td>
+                    <td>
+                        <strong>${esc(p.name)}</strong>
+                        ${p.hasBlocker ? '<div class="c-red" style="font-size:11px;">[!] Đang có vướng mắc</div>' : ''}
+                    </td>
+                    <td>${esc(p.org)}</td>
+                    <td class="c-cyan">${esc(p.type)}</td>
+                    <td style="white-space:nowrap;">${staffLabel(p.assignedTo)}</td>
+                    <td style="white-space:nowrap;" class="${overdue ? 'c-red' : ''}">${esc(p.deadline || '-')} ${overdue ? '[QUÁ HẠN]' : ''}</td>
+                    <td style="white-space:nowrap; font-size:11.5px;" class="${p.progress === 100 ? 'c-green' : 'c-cyan'}">${asciiBar(p.progress, 8)}</td>
+                    <td style="white-space:nowrap;">${driveCell}</td>
+                    <td>${statusBadge(p.status)}</td>
+                    <td><button type="button" class="btn-cyan" onclick="openProjectDetail('${esc(p.id)}')">[XEM / XỬ LÝ]</button></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    // ==================== DRIVE HELPERS ====================
+    function normalizeProjectData(p) {
+        return {
+            ...p,
+            id: String(p?.id || '').trim(),
+            name: String(p?.name || ''),
+            org: String(p?.org || ''),
+            location: String(p?.location || ''),
+            duration: String(p?.duration || ''),
+            type: String(p?.type || 'Khác'),
+            deadline: String(p?.deadline || ''),
+            docs: String(p?.docs || ''),
+            note: String(p?.note || ''),
+            status: String(p?.status || 'CHO_DUYET'),
+            assignedTo: String(p?.assignedTo || ''),
+            managerNote: String(p?.managerNote || ''),
+            progress: Math.max(0, Math.min(100, Number(p?.progress) || 0)),
+            hasBlocker: Boolean(p?.hasBlocker),
+            driveLinks: Array.isArray(p?.driveLinks) ? p.driveLinks.filter(x => x && x.url).map(x => ({
+                url: String(x.url),
+                label: String(x.label || x.url),
+                by: String(x.by || ''),
+                time: String(x.time || '')
+            })) : [],
+            feedbacks: Array.isArray(p?.feedbacks) ? p.feedbacks : [],
+            audit: Array.isArray(p?.audit) ? p.audit : []
+        };
+    }
+
+    function normalizeState(raw) {
+        const base = getDefaultData();
+        const s = (raw && typeof raw === 'object') ? raw : base;
+        const staff = Array.isArray(s.staff) && s.staff.length ? s.staff.map(x => ({
+            id: String(x?.id || '').trim(),
+            name: String(x?.name || '').trim(),
+            title: String(x?.title || '').trim()
+        })).filter(x => x.id && x.name) : base.staff;
+        const projects = Array.isArray(s.projects) ? s.projects.map(normalizeProjectData).filter(p => p.id && p.name) : base.projects;
+        const activeStaffId = staff.some(x => x.id === s.activeStaffId) ? s.activeStaffId : (staff[0]?.id || '');
+        return {
+            ...base,
+            ...s,
+            role: ['SALES','QUAN_LY','NHAN_SU'].includes(s.role) ? s.role : base.role,
+            activeStaffId,
+            calYear: Number(s.calYear) || base.calYear,
+            calMonth: Number.isFinite(Number(s.calMonth)) ? Number(s.calMonth) : base.calMonth,
+            selectedDate: String(s.selectedDate || base.selectedDate),
+            staff,
+            projects,
+            logs: Array.isArray(s.logs) ? s.logs.slice(0, 60) : base.logs
+        };
+    }
+
+    function isValidDriveUrl(rawUrl) {
+        const trimmed = String(rawUrl || '').trim();
+        if (!trimmed) return { ok: false, reason: 'Link trống.' };
+        let parsed;
+        try {
+            parsed = new URL(trimmed);
+        } catch (_) {
+            return { ok: false, reason: 'Định dạng URL không hợp lệ (cần bắt đầu bằng https://).' };
+        }
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+            return { ok: false, reason: 'Chỉ chấp nhận liên kết http/https.' };
+        }
+        const host = parsed.hostname.toLowerCase();
+        const isDrive = host.includes('drive.google.com') || host.includes('docs.google.com') || host.includes('googleusercontent.com');
+        if (!isDrive) {
+            return { ok: false, reason: 'Khuyến nghị dùng link Google Drive / Docs (drive.google.com hoặc docs.google.com).' };
+        }
+        return { ok: true, url: parsed.toString() };
+    }
+
+    function parseDriveInputLines(rawText) {
+        const lines = String(rawText || '')
+            .split(/[\n,;]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+        const valid = [];
+        const invalid = [];
+        for (const line of lines) {
+            const check = isValidDriveUrl(line);
+            if (check.ok) valid.push(check.url);
+            else invalid.push(`${line} (${check.reason})`);
+        }
+        return { valid, invalid };
+    }
+
+    function copyTextFallback(text) {
+        const value = String(text || '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(value).then(() => toast('Đã sao chép link vào clipboard')).catch(() => legacyCopy(value));
+            return;
+        }
+        legacyCopy(value);
+    }
+
+    function legacyCopy(text) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            toast('Đã sao chép link vào clipboard');
+        } catch (_) {
+            toast('Không thể sao chép tự động', 'var(--red)');
+        }
+    }
+
+    function renderDriveLinksList(p, canRemove = false) {
+        const links = Array.isArray(p.driveLinks) ? p.driveLinks : [];
+        if (!links.length) {
+            return `<div class="c-muted" style="font-size:11.5px;">&gt; Chưa có link Google Drive sản phẩm đính kèm.</div>`;
+        }
+        return links.map((item, idx) => `
+            <div class="drive-chip" title="${esc(item.url)} | ${esc(item.by || '')} ${esc(item.time || '')}">
+                <span class="c-amber">[DRIVE]</span>
+                <a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.label || item.url)}</a>
+                <button type="button" class="btn-sm" onclick="copyProjectDriveLink('${esc(p.id)}', ${idx})">[COPY]</button>
+                ${canRemove ? `<button type="button" class="btn-sm btn-red" onclick="empRemoveDriveLink('${esc(p.id)}', ${idx})">[X]</button>` : ''}
+            </div>
+        `).join('');
+    }
+
+    function copyProjectDriveLink(projectId, index) {
+        const p = state.projects.find(x => x.id === projectId);
+        const item = p && Array.isArray(p.driveLinks) ? p.driveLinks[index] : null;
+        if (!item) return;
+        copyTextFallback(item.url);
+    }
+
+    // ==================== RENDER STAFF ====================
+    function renderStaff() {
+        const cardsEl = document.getElementById('staff-cards');
+        const tbody = document.getElementById('staff-tbody');
+        if (!cardsEl || !tbody) return;
+
+        const stats = state.staff.map(s => {
+            const mine = state.projects.filter(p => p.assignedTo === s.id);
+            return {
+                ...s,
+                total: mine.length,
+                doing: mine.filter(p => p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA').length,
+                blocker: mine.filter(p => p.hasBlocker).length,
+                review: mine.filter(p => p.status === 'CHO_KIEM_TRA').length,
+                done: mine.filter(p => p.status === 'HOAN_THANH').length
+            };
+        });
+
+        cardsEl.innerHTML = stats.map(s => `
+            <div class="kpi-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span class="c-green"><strong>${esc(s.id)}</strong></span>
+                    <span class="c-muted" style="font-size:11px;">${esc(s.title)}</span>
+                </div>
+                <div style="font-size:14px; font-weight:700; margin-bottom:8px;">${esc(s.name)}</div>
+                <div style="font-size:11.5px; display:flex; flex-wrap:wrap; gap:8px;">
+                    <span class="c-cyan">Đang làm: ${s.doing}</span>
+                    <span class="c-red">Vướng: ${s.blocker}</span>
+                    <span class="c-amber">Chờ KT: ${s.review}</span>
+                    <span class="c-green">Xong: ${s.done}</span>
+                </div>
+            </div>
+        `).join('');
+
+        tbody.innerHTML = stats.map(s => `
+            <tr>
+                <td class="c-green">${esc(s.id)}</td>
+                <td><strong>${esc(s.name)}</strong></td>
+                <td>${esc(s.title)}</td>
+                <td>${s.total}</td>
+                <td class="c-cyan">${s.doing}</td>
+                <td class="${s.blocker ? 'c-red' : 'c-muted'}">${s.blocker}</td>
+                <td class="${s.review ? 'c-amber' : 'c-muted'}">${s.review}</td>
+                <td class="c-green">${s.done}</td>
+                <td><button type="button" class="btn-cyan" onclick="showStaffProjects('${esc(s.id)}')">[XEM DA]</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function showStaffProjects(staffId) {
+        const s = state.staff.find(x => x.id === staffId);
+        const box = document.getElementById('staff-detail-box');
+        const title = document.getElementById('staff-detail-title');
+        const body = document.getElementById('staff-detail-body');
+        if (!s || !box || !title || !body) return;
+
+        const mine = state.projects.filter(p => p.assignedTo === staffId);
+        title.textContent = `┌─ DỰ ÁN CỦA ${s.id} ${s.name}`;
+        body.innerHTML = mine.length
+            ? mine.map(p => `
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:7px 0; border-bottom:1px dashed #222;">
+                    <div>
+                        <span class="c-green">${esc(p.id)}</span> <strong>${esc(p.name)}</strong>
+                        <div class="c-muted" style="font-size:11.5px;">${statusBadge(p.status)} | ${asciiBar(p.progress, 8)} | Hạn: ${esc(p.deadline || '-')}</div>
+                    </div>
+                    <button type="button" class="btn-cyan" onclick="openProjectDetail('${esc(p.id)}')">[XEM / XỬ LÝ]</button>
+                </div>
+            `).join('')
+            : '<div class="c-muted">&gt; Nhân sự này chưa được giao dự án nào.</div>';
+        box.style.display = 'block';
+    }
+
+    // ==================== CALENDAR ====================
+    function changeMonth(delta) {
+        let m = state.calMonth + delta;
+        let y = state.calYear;
+        if (m < 0) { m = 11; y--; }
+        if (m > 11) { m = 0; y++; }
+        state.calMonth = m;
+        state.calYear = y;
+        saveState();
+        renderCalendar();
+    }
+
+    function jumpToDec2026() {
+        state.calYear = 2026;
+        state.calMonth = 11;
+        state.selectedDate = TODAY_STR;
+        saveState();
+        renderCalendar();
+    }
+
+    function dayColorClass(p) {
+        if (p.status === 'HOAN_THANH') return 'c-green';
+        if (!p.deadline) return 'c-cyan';
+        if (p.deadline < TODAY_STR) return 'c-red';
+        const d1 = new Date(TODAY_STR);
+        const d2 = new Date(p.deadline);
+        const diffDays = (d2 - d1) / (1000 * 60 * 60 * 24);
+        if (diffDays <= 7) return 'c-amber';
+        return 'c-cyan';
+    }
+
+    function renderCalendar() {
+        const y = state.calYear;
+        const m = state.calMonth;
+        document.getElementById('cal-title').textContent = `┌─ LỊCH HẠN NỘP - THÁNG ${String(m + 1).padStart(2, '0')}/${y}`;
+
+        const firstDay = new Date(y, m, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0..Sun=6
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+        let html = '';
+        for (let i = 0; i < startOffset; i++) {
+            html += `<div class="cal-cell empty"></div>`;
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            const ds = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const items = state.projects.filter(p => p.deadline === ds);
+            const isSelected = state.selectedDate === ds;
+            const isToday = ds === TODAY_STR;
+            html += `
+                <div class="cal-cell ${isSelected ? 'selected' : ''}" onclick="selectCalDate('${ds}')">
+                    <div class="cal-day-num">
+                        <span class="${isToday ? 'c-green' : ''}">${String(d).padStart(2, '0')}${isToday ? '*' : ''}</span>
+                        ${items.length ? `<span class="c-muted">${items.length}</span>` : ''}
+                    </div>
+                    ${items.map(p => `<div class="cal-dot ${dayColorClass(p)}">${esc(p.id)}</div>`).join('')}
+                </div>
+            `;
+        }
+        document.getElementById('cal-body').innerHTML = html;
+        renderCalendarSelected();
+    }
+
+    function selectCalDate(ds) {
+        state.selectedDate = ds;
+        saveState();
+        renderCalendar();
+    }
+
+    function renderCalendarSelected() {
+        const ds = state.selectedDate;
+        document.getElementById('cal-selected-title').textContent = `┌─ DỰ ÁN ĐẾN HẠN NỘP NGÀY ${ds}`;
+        const items = state.projects.filter(p => p.deadline === ds);
+        const el = document.getElementById('cal-selected-list');
+        if (!items.length) {
+            el.innerHTML = `<span class="c-muted">&gt; Không có dự án nào đến hạn nộp vào ngày ${ds}.</span>`;
+            return;
+        }
+        el.innerHTML = items.map(p => `
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px dashed #222;">
+                <div>
+                    <span class="c-green">${esc(p.id)}</span> <strong>${esc(p.name)}</strong>
+                    <div class="c-muted" style="font-size:11.5px;">${statusBadge(p.status)} | Nhân sự: ${staffLabel(p.assignedTo)} | ${asciiBar(p.progress, 8)}</div>
+                </div>
+                <button type="button" class="btn-cyan" onclick="openProjectDetail('${esc(p.id)}')">[XEM / XỬ LÝ]</button>
+            </div>
+        `).join('');
+    }
+
+    // ==================== MODALS & WORKFLOW ====================
+    function openCreateModal() {
+        document.getElementById('form-create').reset();
+        document.getElementById('modal-create').classList.add('open');
+    }
+
+    function openAddStaffModal() {
+        document.getElementById('modal-staff').classList.add('open');
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+    }
+
+    function handleCreateProject(e) {
+        e.preventDefault();
+        const used = new Set(state.projects.map(p => p.id));
+        let nextNum = state.projects.length + 1;
+        let id = `DA-${String(nextNum).padStart(3, '0')}`;
+        while (used.has(id)) { nextNum++; id = `DA-${String(nextNum).padStart(3, '0')}`; }
+        const name = document.getElementById('f-name').value.trim();
+        const org = document.getElementById('f-org').value.trim();
+        const type = document.getElementById('f-type').value;
+        const location = document.getElementById('f-location').value.trim();
+        const deadline = document.getElementById('f-deadline').value;
+        const duration = document.getElementById('f-duration').value.trim();
+        const docs = document.getElementById('f-docs').value.trim();
+        const note = document.getElementById('f-note').value.trim();
+
+        const p = normalizeProjectData({
+            id, name, org, location, duration, type, deadline, docs, note,
+            status: 'CHO_DUYET',
+            assignedTo: '',
+            managerNote: '',
+            progress: 0,
+            hasBlocker: false,
+            driveLinks: [],
+            feedbacks: [],
+            audit: [{ time: nowStamp(), by: 'SALES', action: 'Tạo dự án mới và gửi Quản lý duyệt.' }]
+        });
+        state.projects.unshift(p);
+        addLog('WARN', `[SALES] Tạo & gửi duyệt dự án ${id}: ${name}.`);
+        saveState();
+        closeModal('modal-create');
+        renderAll();
+        toast(`Đã tạo ${id} và gửi Quản lý duyệt!`);
+    }
+
+    function handleAddStaff(e) {
+        e.preventDefault();
+        const id = document.getElementById('s-id').value.trim().toUpperCase();
+        const name = document.getElementById('s-name').value.trim();
+        const title = document.getElementById('s-role').value.trim();
+        if (state.staff.some(s => s.id === id)) {
+            toast(`Mã nhân sự ${id} đã tồn tại!`, 'var(--red)');
+            return;
+        }
+        state.staff.push({ id, name, title });
+        addLog('INFO', `[QUẢN LÝ] Thêm nhân sự mới ${id} ${name} (${title}).`);
+        saveState();
+        closeModal('modal-staff');
+        renderHeader();
+        renderAll();
+        toast(`Đã thêm nhân sự ${id} ${name}`);
+    }
+
+    function openProjectDetail(id) {
+        openProjectId = id;
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+
+        const safe = normalizeProjectData(p);
+        document.getElementById('detail-header-title').textContent = `┌─ ${safe.id} | ${safe.name}`;
+        document.getElementById('detail-body').innerHTML = buildDetailHTML(safe);
+        document.getElementById('modal-detail').classList.add('open');
+    }
+
+    function buildDetailHTML(p) {
+        const staffOpts = state.staff.map(s =>
+            `<option value="${esc(s.id)}" ${p.assignedTo === s.id ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)} (${esc(s.title)})</option>`
+        ).join('');
+
+        let actionBlock = '';
+
+        if (state.role === 'QUAN_LY') {
+            if (p.status === 'CHO_DUYET' || p.status === 'CAN_BO_SUNG') {
+                actionBlock = `
+                    <div class="box" style="border-color:var(--amber);">
+                        <div class="box-header" style="color:var(--amber);">[QUẢN LÝ] DUYỆT &amp; PHÂN CÔNG NHÂN SỰ</div>
+                        <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
+                            <div>
+                                <label class="field-label">Chọn nhân sự thực hiện</label>
+                                <select id="mgr-assign-staff">${staffOpts}</select>
+                            </div>
+                            <div>
+                                <label class="field-label">Ghi chú giao việc / Lý do yêu cầu bổ sung</label>
+                                <textarea id="mgr-assign-note" rows="2" placeholder="Nhập ghi chú giao việc hoặc lý do yêu cầu Sales bổ sung..."></textarea>
+                            </div>
+                            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                <button type="button" class="btn-green" onclick="mgrApproveAssign('${esc(p.id)}')">[DUYỆT &amp; GIAO VIỆC]</button>
+                                <button type="button" class="btn-red" onclick="mgrRequestMore('${esc(p.id)}')">[YÊU CẦU SALES BỔ SUNG]</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (p.status === 'CHO_KIEM_TRA') {
+                actionBlock = `
+                    <div class="box" style="border-color:var(--amber);">
+                        <div class="box-header" style="color:var(--amber);">[QUẢN LÝ] KIỂM TRA / PHÊ DUYỆT CUỐI (TIẾN ĐỘ 100%)</div>
+                        <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
+                            <div>
+                                <label class="field-label">Nội dung cần sửa (nếu yêu cầu sửa chữa)</label>
+                                <textarea id="mgr-fix-note" rows="2" placeholder="Nhập nội dung cần nhân sự hoàn thiện lại..."></textarea>
+                            </div>
+                            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                <button type="button" class="btn-green" onclick="mgrFinalApprove('${esc(p.id)}')">[PHÊ DUYỆT HOÀN THÀNH]</button>
+                                <button type="button" class="btn-red" onclick="mgrRequestFix('${esc(p.id)}')">[YÊU CẦU SỬA CHỮA]</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (p.hasBlocker) {
+                actionBlock = `
+                    <div class="box" style="border-color:var(--red);">
+                        <div class="box-header" style="color:var(--red);">[QUẢN LÝ] XỬ LÝ VƯỚNG MẮC</div>
+                        <div class="box-body">
+                            <p class="c-amber" style="margin-top:0;">Dự án đang gắn cờ VƯỚNG MẮC do nhân sự báo cáo.</p>
+                            <button type="button" class="btn-green" onclick="mgrResolveBlocker('${esc(p.id)}')">[ĐÃ HỖ TRỢ / GỠ VƯỚNG]</button>
+                        </div>
+                    </div>
+                `;
+            }
+        } else if (state.role === 'NHAN_SU') {
+            if (p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA') {
+                actionBlock = `
+                    <div class="box" style="border-color:var(--cyan);">
+                        <div class="box-header" style="color:var(--cyan);">[NHÂN SỰ] CẬP NHẬT TIẾN ĐỘ &amp; BÁO VƯỚNG MẮC</div>
+                        <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
+                            <div>
+                                <label class="field-label">Tiến độ thực hiện: <span id="prog-label" class="c-green">${asciiBar(p.progress, 12)}</span></label>
+                                <input type="range" id="emp-progress" min="0" max="100" step="5" value="${p.progress}" oninput="updateProgPreview(this.value)">
+                            </div>
+                            <div class="box" style="margin-bottom:0; background:#0c0c0c; border-color:#263832;">
+                                <div class="box-header" style="color:var(--cyan);">LINK GOOGLE DRIVE SẢN PHẨM ĐÍNH KÈM</div>
+                                <div class="box-body" style="display:flex; flex-direction:column; gap:8px;">
+                                    <div>${renderDriveLinksList(p, true)}</div>
+                                    <div>
+                                        <label class="field-label">Nhãn mô tả (tùy chọn)</label>
+                                        <input type="text" id="emp-drive-label" placeholder="VD: Hồ sơ OCOP bản hoàn thiện / File thiết kế bao bì">
+                                    </div>
+                                    <div>
+                                        <label class="field-label">Link Google Drive (hỗ trợ 1 hoặc nhiều link, cách nhau xuống dòng/dấu phẩy)</label>
+                                        <textarea id="emp-drive-urls" rows="2" placeholder="https://drive.google.com/drive/folders/..."></textarea>
+                                    </div>
+                                    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                        <button type="button" class="btn-cyan" onclick="empSaveDriveLinks('${esc(p.id)}')">[LƯU &amp; GỬI LINK DRIVE]</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                <button type="button" class="btn-cyan" onclick="empSaveProgress('${esc(p.id)}')">[LƯU TIẾN ĐỘ]</button>
+                                <button type="button" id="btn-submit-review" class="btn-green" ${p.progress < 100 ? 'disabled' : ''} onclick="empSubmitReview('${esc(p.id)}')">[GỬI QUẢN LÝ KIỂM TRA]</button>
+                            </div>
+                            <hr style="border:none; border-top:1px dashed var(--border); margin:4px 0;">
+                            <div>
+                                <label class="field-label">Phản hồi / Báo khó khăn, vướng mắc cho Quản lý</label>
+                                <textarea id="emp-feedback" rows="2" placeholder="Mô tả khó khăn, thiếu hồ sơ, chờ địa phương..."></textarea>
+                            </div>
+                            <div>
+                                <button type="button" class="btn-amber" onclick="empSendBlocker('${esc(p.id)}')">[GỬI PHẢN HỒI / BÁO VƯỚNG MẮC]</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        } else if (state.role === 'SALES' && p.status === 'CAN_BO_SUNG') {
+            actionBlock = `
+                <div class="box" style="border-color:var(--amber);">
+                    <div class="box-header" style="color:var(--amber);">[SALES] BỔ SUNG &amp; GỬI DUYỆT LẠI</div>
+                    <div class="box-body" style="display:flex; flex-direction:column; gap:8px;">
+                        <label class="field-label">Ghi chú bổ sung</label>
+                        <textarea id="sales-resubmit-note" rows="2" placeholder="Đã bổ sung thông tin theo yêu cầu của Quản lý..."></textarea>
+                        <div>
+                            <button type="button" class="btn-green" onclick="salesResubmit('${esc(p.id)}')">[GỬI LẠI QUẢN LÝ DUYỆT]</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        const feedbackHTML = p.feedbacks.length
+            ? p.feedbacks.map(f => `
+                <div class="log-item">
+                    <span class="c-muted">[${esc(f.time)}]</span>
+                    <span class="${f.type === 'VƯỚNG MẮC' && !f.resolved ? 'c-red' : f.type === 'HOÀN THÀNH' ? 'c-green' : 'c-cyan'}">[${esc(f.type)}]</span>
+                    <strong>${esc(f.by)}:</strong> ${esc(f.text)}
+                    ${f.resolved ? '<span class="c-green">(đã xử lý)</span>' : ''}
+                </div>
+            `).join('')
+            : '<div class="c-muted">&gt; Chưa có phản hồi / vướng mắc nào.</div>';
+
+        const auditHTML = p.audit.slice().reverse().map(a => `
+            <div class="log-item">
+                <span class="c-muted">[${esc(a.time)}]</span>
+                <span class="c-cyan">[${esc(a.by)}]</span> ${esc(a.action)}
+            </div>
+        `).join('');
+
+        return `
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+                <div>${statusBadge(p.status)} ${p.hasBlocker ? '<span class="badge" style="color:var(--red);">ĐANG VƯỚNG MẮC</span>' : ''}</div>
+                <div class="c-green">${asciiBar(p.progress, 12)}</div>
+            </div>
+
+            <div class="box">
+                <div class="box-header">1. THÔNG TIN DỰ ÁN (SALES)</div>
+                <div class="box-body form-grid" style="font-size:12px;">
+                    <div><span class="c-muted">Đơn vị chủ quản:</span><br><strong>${esc(p.org)}</strong></div>
+                    <div><span class="c-muted">Loại dự án:</span><br><span class="c-cyan">${esc(p.type)}</span></div>
+                    <div><span class="c-muted">Địa điểm thực hiện:</span><br>${esc(p.location || '-')}</div>
+                    <div><span class="c-muted">Hạn nộp (Deadline):</span><br>${esc(p.deadline || '-')}</div>
+                    <div class="form-full"><span class="c-muted">Thời gian thực hiện:</span><br>${esc(p.duration || '-')}</div>
+                    <div class="form-full"><span class="c-muted">Hồ sơ yêu cầu:</span><br>${esc(p.docs || '-')}</div>
+                    <div class="form-full"><span class="c-muted">Lưu ý khác:</span><br>${esc(p.note || '-')}</div>
+                    <div><span class="c-muted">Nhân sự thực hiện:</span><br>${staffLabel(p.assignedTo)}</div>
+                    <div><span class="c-muted">Ghi chú giao việc:</span><br>${esc(p.managerNote || '-')}</div>
+                    <div class="form-full">
+                        <span class="c-muted">Sản phẩm đính kèm (Google Drive):</span>
+                        <div style="margin-top:4px;">${renderDriveLinksList(p, false)}</div>
+                    </div>
+                </div>
+            </div>
+
+            ${actionBlock}
+
+            <div class="grid-2">
+                <div class="box">
+                    <div class="box-header">2. PHẢN HỒI / VƯỚNG MẮC</div>
+                    <div class="box-body log-list">${feedbackHTML}</div>
+                </div>
+                <div class="box">
+                    <div class="box-header">3. NHẬT KÝ THAO TÁC (AUDIT LOG)</div>
+                    <div class="box-body log-list">${auditHTML}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function empSaveDriveLinks(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const rawUrls = document.getElementById('emp-drive-urls').value;
+        const label = document.getElementById('emp-drive-label').value.trim();
+        const { valid, invalid } = parseDriveInputLines(rawUrls);
+
+        if (!valid.length) {
+            toast(invalid[0] || 'Vui lòng nhập link Google Drive hợp lệ!', 'var(--red)');
+            return;
+        }
+
+        const stamp = nowStamp();
+        const existingUrls = new Set((p.driveLinks || []).map(x => x.url));
+        const added = [];
+        for (const url of valid) {
+            if (!existingUrls.has(url)) {
+                p.driveLinks.push({
+                    url,
+                    label: label || `Drive sản phẩm (${p.id})`,
+                    by: state.activeStaffId,
+                    time: stamp
+                });
+                existingUrls.add(url);
+                added.push(url);
+            }
+        }
+
+        if (!added.length) {
+            toast('Link Drive này đã có trong dự án.', 'var(--amber)');
+            return;
+        }
+
+        const summary = added.length === 1 ? added[0] : `${added.length} link Drive`;
+        p.audit.push({ time: stamp, by: state.activeStaffId, action: `Đính kèm link Drive sản phẩm: ${summary}` });
+        addLog('INFO', `[${state.activeStaffId}] Gửi link Drive cho QUẢN LÝ (${p.id}): ${summary}`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã lưu & gửi ${added.length} link Drive cho Quản lý!`);
+    }
+
+    function empRemoveDriveLink(id, index) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p || !Array.isArray(p.driveLinks)) return;
+        const removed = p.driveLinks[index];
+        if (!removed) return;
+        p.driveLinks.splice(index, 1);
+        p.audit.push({ time: nowStamp(), by: state.activeStaffId, action: `Gỡ link Drive: ${removed.url}` });
+        addLog('WARN', `[${state.activeStaffId}] Gỡ link Drive tại ${p.id}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast('Đã gỡ link Drive', 'var(--amber)');
+    }
+
+    function empSaveProgress(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const val = Number(document.getElementById('emp-progress').value);
+        const rawUrls = (document.getElementById('emp-drive-urls')?.value || '').trim();
+        const label = (document.getElementById('emp-drive-label')?.value || '').trim();
+        const stamp = nowStamp();
+        let addedCount = 0;
+
+        if (rawUrls) {
+            const { valid, invalid } = parseDriveInputLines(rawUrls);
+            if (!valid.length) {
+                toast(invalid[0] || 'Link Drive không hợp lệ!', 'var(--red)');
+                return;
+            }
+            const existingUrls = new Set((p.driveLinks || []).map(x => x.url));
+            for (const url of valid) {
+                if (!existingUrls.has(url)) {
+                    p.driveLinks.push({ url, label: label || `Drive sản phẩm (${p.id})`, by: state.activeStaffId, time: stamp });
+                    existingUrls.add(url);
+                    addedCount++;
+                }
+            }
+        }
+
+        p.progress = val;
+        const extra = addedCount ? ` + đính kèm ${addedCount} link Drive` : '';
+        p.audit.push({ time: stamp, by: state.activeStaffId, action: `Cập nhật tiến độ ${val}%${extra}.` });
+        addLog('INFO', `[${state.activeStaffId}] Cập nhật tiến độ ${val}% cho ${p.id}${extra}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã lưu tiến độ ${val}%${extra}`);
+    }
+
+    function updateProgPreview(val) {
+        const v = Number(val);
+        document.getElementById('prog-label').textContent = asciiBar(v, 12);
+        const btn = document.getElementById('btn-submit-review');
+        if (btn) btn.disabled = v < 100;
+    }
+
+    function mgrApproveAssign(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const staffId = document.getElementById('mgr-assign-staff').value;
+        const note = document.getElementById('mgr-assign-note').value.trim();
+        p.assignedTo = staffId;
+        p.managerNote = note || p.managerNote;
+        p.status = 'DANG_THUC_HIEN';
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Duyệt & giao việc cho ${staffId}.` });
+        addLog('INFO', `[QUẢN LÝ] Duyệt & giao ${p.id} cho ${staffId}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã giao ${p.id} cho ${staffId}`);
+    }
+
+    function mgrRequestMore(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const reason = document.getElementById('mgr-assign-note').value.trim() || 'Vui lòng bổ sung thêm thông tin dự án.';
+        p.status = 'CAN_BO_SUNG';
+        p.feedbacks.unshift({ time: nowStamp(), by: 'QUẢN LÝ', type: 'YÊU CẦU BỔ SUNG', text: reason, resolved: false });
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Yêu cầu Sales bổ sung: ${reason}` });
+        addLog('WARN', `[QUẢN LÝ] Yêu cầu Sales bổ sung ${p.id}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã chuyển ${p.id} về Cần bổ sung`, 'var(--amber)');
+    }
+
+    function salesResubmit(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const note = document.getElementById('sales-resubmit-note').value.trim();
+        p.status = 'CHO_DUYET';
+        if (note) p.note = (p.note ? p.note + '\n' : '') + `[Bổ sung]: ${note}`;
+        p.audit.push({ time: nowStamp(), by: 'SALES', action: 'Bổ sung thông tin và gửi lại Quản lý duyệt.' });
+        addLog('WARN', `[SALES] Gửi duyệt lại ${p.id}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã gửi lại ${p.id} cho Quản lý duyệt`);
+    }
+
+    function empSendBlocker(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const text = document.getElementById('emp-feedback').value.trim();
+        if (!text) {
+            toast('Vui lòng nhập nội dung phản hồi / vướng mắc!', 'var(--red)');
+            return;
+        }
+        p.hasBlocker = true;
+        p.feedbacks.unshift({ time: nowStamp(), by: state.activeStaffId, type: 'VƯỚNG MẮC', text, resolved: false });
+        p.audit.push({ time: nowStamp(), by: state.activeStaffId, action: `Báo vướng mắc: ${text}` });
+        addLog('ERR', `[${state.activeStaffId}] BÁO VƯỚNG MẮC tại ${p.id}: ${text}`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã gửi cảnh báo vướng mắc cho Quản lý`, 'var(--amber)');
+    }
+
+    function mgrResolveBlocker(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        p.hasBlocker = false;
+        p.feedbacks.forEach(f => { if (f.type === 'VƯỚNG MẮC') f.resolved = true; });
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: 'Đã hỗ trợ / gỡ cờ vướng mắc.' });
+        addLog('OK', `[QUẢN LÝ] Đã gỡ vướng mắc cho ${p.id}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã gỡ vướng mắc cho ${p.id}`);
+    }
+
+    function empSubmitReview(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const val = Number(document.getElementById('emp-progress').value);
+        if (val < 100) {
+            toast('Cần đạt tiến độ 100% mới gửi kiểm tra được!', 'var(--red)');
+            return;
+        }
+        const rawUrls = (document.getElementById('emp-drive-urls')?.value || '').trim();
+        const label = (document.getElementById('emp-drive-label')?.value || '').trim();
+        const stamp = nowStamp();
+        let addedCount = 0;
+
+        if (rawUrls) {
+            const { valid, invalid } = parseDriveInputLines(rawUrls);
+            if (!valid.length) {
+                toast(invalid[0] || 'Link Drive không hợp lệ!', 'var(--red)');
+                return;
+            }
+            const existingUrls = new Set((p.driveLinks || []).map(x => x.url));
+            for (const url of valid) {
+                if (!existingUrls.has(url)) {
+                    p.driveLinks.push({ url, label: label || `Drive sản phẩm (${p.id})`, by: state.activeStaffId, time: stamp });
+                    existingUrls.add(url);
+                    addedCount++;
+                }
+            }
+        }
+
+        p.progress = 100;
+        p.status = 'CHO_KIEM_TRA';
+        const linkNote = p.driveLinks.length ? ` (có ${p.driveLinks.length} link Drive)` : ' (chưa có link Drive)';
+        p.audit.push({ time: stamp, by: state.activeStaffId, action: `Đạt 100% và gửi Quản lý kiểm tra${linkNote}.` });
+        addLog('INFO', `[${state.activeStaffId}] Gửi Quản lý kiểm tra ${p.id} (100%)${addedCount ? ` + ${addedCount} link Drive mới` : ''}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã gửi ${p.id} cho Quản lý kiểm tra!`);
+    }
+
+    function mgrFinalApprove(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        p.status = 'HOAN_THANH';
+        p.progress = 100;
+        p.hasBlocker = false;
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: 'Phê duyệt HOÀN THÀNH dự án.' });
+        addLog('OK', `[QUẢN LÝ] Phê duyệt HOÀN THÀNH ${p.id}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã phê duyệt HOÀN THÀNH ${p.id}!`);
+    }
+
+    function mgrRequestFix(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const text = document.getElementById('mgr-fix-note').value.trim() || 'Cần kiểm tra và sửa lại hồ sơ.';
+        p.status = 'CAN_SUA_CHUA';
+        p.progress = 90;
+        p.feedbacks.unshift({ time: nowStamp(), by: 'QUẢN LÝ', type: 'YÊU CẦU SỬA', text, resolved: false });
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Yêu cầu sửa chữa: ${text}` });
+        addLog('ERR', `[QUẢN LÝ] Yêu cầu sửa chữa ${p.id}: ${text}`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã trả ${p.id} về Cần sửa chữa`, 'var(--red)');
+    }
+
+    // ==================== EXPORT / IMPORT / RESET ====================
+    function exportJSON() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `HAM_PM_backup_${TODAY_STR}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast('Đã xuất file JSON backup');
+    }
+
+    function importJSON(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+            try {
+                const parsed = JSON.parse(ev.target.result);
+                if (!parsed || typeof parsed !== 'object') {
+                    throw new Error('Cấu trúc không hợp lệ');
+                }
+                state = normalizeState(parsed);
+                saveState();
+                renderHeader();
+                renderAll();
+                closeModal('modal-detail');
+                toast('Đã nhập JSON thành công!');
+            } catch (err) {
+                toast('Lỗi đọc file JSON: ' + err.message, 'var(--red)');
+            }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+    }
+
+    function resetSampleData() {
+        if (!confirm('Khôi phục dữ liệu mẫu? Dữ liệu hiện tại trên trình duyệt này sẽ bị thay thế.')) return;
+        state = normalizeState(getDefaultData());
+        saveState();
+        renderHeader();
+        renderAll();
+        closeModal('modal-detail');
+        closeModal('modal-create');
+        closeModal('modal-staff');
+        toast('Đã khôi phục dữ liệu mẫu ban đầu');
+    }
+
+    // ==================== INTERACTIVE CMD PROMPT ====================
+    document.getElementById('cmd-input').addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const raw = e.target.value.trim();
+        const cmd = raw.toLowerCase();
+        const out = document.getElementById('cmd-output');
+        e.target.value = '';
+
+        if (!cmd) return;
+        if (cmd === 'help') {
+            out.textContent = 'Lệnh hỗ trợ: help | dashboard | duan | nhansu | lich | new | clear';
+        } else if (cmd === 'dashboard') {
+            switchTab('dashboard');
+            out.textContent = 'C:\\HAM_PM> Đang mở [1] DASHBOARD';
+        } else if (cmd === 'duan') {
+            switchTab('duan');
+            out.textContent = 'C:\\HAM_PM> Đang mở [2] DỰ ÁN';
+        } else if (cmd === 'nhansu') {
+            switchTab('nhansu');
+            out.textContent = 'C:\\HAM_PM> Đang mở [3] NHÂN SỰ';
+        } else if (cmd === 'lich') {
+            switchTab('lich');
+            out.textContent = 'C:\\HAM_PM> Đang mở [4] LỊCH';
+        } else if (cmd === 'new') {
+            openCreateModal();
+            out.textContent = 'C:\\HAM_PM> Mở form tạo dự án mới...';
+        } else if (cmd === 'clear') {
+            out.textContent = '';
+        } else {
+            out.textContent = `'${raw}' không phải lệnh hợp lệ. Gõ "help" để xem hướng dẫn.`;
+        }
+    });
+
+    // Close modal when clicking backdrop
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) backdrop.classList.remove('open');
+        });
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+        }
+    });
+
+    // ==================== RENDER ALL & INIT ====================
+    function renderAll() {
+        renderDashboard();
+        renderProjectsTable();
+        renderStaff();
+        renderCalendar();
+    }
+
+    renderHeader();
+    renderAll();
+</script>
+</body>
+</html>
