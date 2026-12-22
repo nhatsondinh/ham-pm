@@ -1081,6 +1081,8 @@
         }
         if (!state.staff.some(s => s.id === state.activeStaffId)) {
             state.activeStaffId = state.staff[0].id;
+            selectedActiveStaffId = state.activeStaffId;
+            try { localStorage.setItem('HAM_PM_ACTIVE_STAFF', selectedActiveStaffId); } catch {}
         }
         sel.disabled = false;
         sel.innerHTML = state.staff.map(s =>

@@ -625,10 +625,13 @@
     <header class="titlebar">
         <div class="title-text">C:\HAM_PM&gt; HAM_PM.EXE - Quản lý dự án v2.0</div>
         <div class="controls-row">
+            <span id="current-user-label" class="c-muted" style="font-size:11.5px;">Chưa đăng nhập</span>
+            <button type="button" class="btn-cyan" id="btn-login" onclick="openLoginModal()">[ĐĂNG NHẬP]</button>
+            <button type="button" id="btn-logout" onclick="logout()" style="display:none;">[ĐĂNG XUẤT]</button>
             <button type="button" onclick="exportJSON()" title="Xuất dữ liệu ra file JSON">[XUẤT JSON]</button>
             <button type="button" onclick="document.getElementById('import-file').click()" title="Nhập dữ liệu từ file JSON">[NHẬP JSON]</button>
             <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJSON(event)">
-            <button type="button" class="btn-amber" onclick="resetSampleData()" title="Xóa toàn bộ dữ liệu trên server">[XÓA DỮ LIỆU]</button>
+            <button type="button" class="btn-amber" id="btn-reset-data" onclick="resetSampleData()" title="Xóa toàn bộ dữ liệu trên server">[XÓA DỮ LIỆU]</button>
         </div>
     </header>
 
@@ -755,7 +758,7 @@
             <div class="box">
                 <div class="box-header">
                     <span>┌─ DANH SÁCH &amp; THỐNG KÊ NHÂN SỰ</span>
-                    <button type="button" class="btn-green" onclick="openAddStaffModal()">[+ THÊM NHÂN SỰ]</button>
+                    <button type="button" class="btn-green" id="btn-add-staff" onclick="openAddStaffModal()">[+ THÊM NHÂN SỰ]</button>
                 </div>
                 <div class="box-body">
                     <div class="grid-3" id="staff-cards" style="margin-bottom:14px;"></div>
@@ -787,6 +790,32 @@
                     <button type="button" onclick="document.getElementById('staff-detail-box').style.display='none'">[ĐÓNG]</button>
                 </div>
                 <div class="box-body" id="staff-detail-body"></div>
+            </div>
+
+            <div class="box" id="admin-users-box" style="display:none; border-color: var(--amber);">
+                <div class="box-header" style="color:var(--amber);">
+                    <span>┌─ ADMIN: QUẢN LÝ TÀI KHOẢN & PHÂN QUYỀN</span>
+                    <span class="c-muted">Mật khẩu mặc định: H@m123456</span>
+                </div>
+                <div class="box-body">
+                    <div class="c-muted" style="font-size:11.5px; margin-bottom:10px;">
+                        Admin có thể gán 1 hoặc nhiều vai trò cho tài khoản (Sales / Quản lý / Nhân viên / Admin). Tài khoản tạo từ mục Thêm nhân sự sẽ dùng Mã nhân viên làm tên đăng nhập.
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Tài khoản</th>
+                                    <th>Họ tên</th>
+                                    <th>Vai trò (chọn nhiều)</th>
+                                    <th>Trạng thái</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -840,6 +869,35 @@
             <input type="text" id="cmd-input" placeholder="help | dashboard | duan | nhansu | lich | new | clear" autocomplete="off">
         </div>
     </footer>
+</div>
+
+<!-- MODAL: ĐĂNG NHẬP -->
+<div class="modal-backdrop" id="modal-login">
+    <div class="modal" style="max-width:460px;">
+        <div class="box-header">
+            <span>┌─ ĐĂNG NHẬP HỆ THỐNG</span>
+            <button type="button" onclick="closeLoginModal()">[X ĐÓNG]</button>
+        </div>
+        <form class="modal-body" onsubmit="handleLogin(event)">
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <div class="c-muted" style="font-size:11.5px;">Đăng nhập bằng tài khoản được admin cấp. Mặc định mật khẩu: <span class="c-amber">H@m123456</span></div>
+                <div>
+                    <label class="field-label">Tên tài khoản (Mã nhân viên)</label>
+                    <input type="text" id="login-username" required placeholder="VD: admin hoặc HAM05" autocomplete="username">
+                </div>
+                <div>
+                    <label class="field-label">Mật khẩu</label>
+                    <input type="password" id="login-password" required placeholder="Nhập mật khẩu" autocomplete="current-password">
+                </div>
+                <div id="login-error" class="c-red" style="min-height:18px; font-size:11.5px;"></div>
+                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <button type="button" onclick="useLocalMode()" class="btn-amber">[DÙNG CHẾ ĐỘ LOCAL]</button>
+                    <button type="submit" class="btn-green">[ĐĂNG NHẬP]</button>
+                </div>
+                <div class="c-muted" style="font-size:11px;">Nếu server chưa được cập nhật tính năng đăng nhập, bấm "Dùng chế độ local" để tiếp tục thao tác.</div>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- MODAL: TẠO DỰ ÁN (SALES) -->
@@ -912,28 +970,36 @@
 
 <!-- MODAL: THÊM NHÂN SỰ -->
 <div class="modal-backdrop" id="modal-staff">
-    <div class="modal" style="max-width:460px;">
+    <div class="modal" style="max-width:520px;">
         <div class="box-header">
-            <span>┌─ THÊM NHÂN SỰ MỚI</span>
+            <span>┌─ THÊM NHÂN SỰ / TẠO TÀI KHOẢN</span>
             <button type="button" onclick="closeModal('modal-staff')">[X ĐÓNG]</button>
         </div>
         <form class="modal-body" onsubmit="handleAddStaff(event)">
             <div style="display:flex; flex-direction:column; gap:10px;">
                 <div>
-                    <label class="field-label">Mã nhân sự *</label>
-                    <input type="text" id="s-id" required placeholder="VD: HAM-05">
+                    <label class="field-label">Mã nhân viên (dùng làm tên tài khoản) *</label>
+                    <input type="text" id="s-id" required placeholder="VD: HAM05">
                 </div>
                 <div>
                     <label class="field-label">Họ tên *</label>
                     <input type="text" id="s-name" required placeholder="VD: Nguyễn Văn A">
                 </div>
                 <div>
-                    <label class="field-label">Chức vụ *</label>
-                    <input type="text" id="s-role" required placeholder="VD: Kỹ thuật">
+                    <label class="field-label">Chức vụ / Vai trò *</label>
+                    <select id="s-role" required>
+                        <option value="NHAN_SU">Nhân viên</option>
+                        <option value="SALES">Sales</option>
+                        <option value="QUAN_LY">Quản lý</option>
+                        <option value="ADMIN">Admin</option>
+                    </select>
+                </div>
+                <div class="c-muted" style="font-size:11.5px; border:1px dashed #2a2a2a; padding:8px;">
+                    Tài khoản sẽ được tạo tự động: <span class="c-cyan">Tên đăng nhập = Mã nhân viên</span>, <span class="c-amber">Mật khẩu mặc định = H@m123456</span>.
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
                     <button type="button" onclick="closeModal('modal-staff')">[HỦY]</button>
-                    <button type="submit" class="btn-green">[LƯU NHÂN SỰ]</button>
+                    <button type="submit" class="btn-green">[LƯU & TẠO TÀI KHOẢN]</button>
                 </div>
             </div>
         </form>
@@ -943,11 +1009,15 @@
 <div class="toast" id="toast"></div>
 
 <script>
-    // Web-app mode: dữ liệu lưu trên server (SQLite) để nhiều người dùng chung.
+    // Web-app mode: dữ liệu lưu trên server để nhiều người dùng chung.
     // Nếu không có server (mở file trực tiếp / desktop), tự fallback localStorage.
     const STORAGE_KEY = 'HAM_PM_LOCAL_FALLBACK_V1';
     const TODAY_STR = todayStr();
     let serverMode = false;
+    let currentUser = null;
+    let allUsers = [];
+    const ROLE_LABELS = { ADMIN:'Admin', QUAN_LY:'Quản lý', SALES:'Sales', NHAN_SU:'Nhân viên' };
+    const DEFAULT_PASSWORD = 'H@m123456';
 
     function todayStr() {
         const d = new Date();
@@ -980,16 +1050,135 @@
         };
     }
 
+    let selectedRole = localStorage.getItem('HAM_PM_ROLE') || 'QUAN_LY';
+    let selectedActiveStaffId = localStorage.getItem('HAM_PM_ACTIVE_STAFF') || '';
     let state = normalizeState(getDefaultData());
     let currentTab = 'dashboard';
     let openProjectId = null;
     let saveTimer = null;
-    let selectedRole = localStorage.getItem('HAM_PM_ROLE') || 'QUAN_LY';
-    let selectedActiveStaffId = localStorage.getItem('HAM_PM_ACTIVE_STAFF') || '';
 
     function scheduleSave() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => { persistState(); }, 250);
+    }
+
+    function hasRole(role) { return !!currentUser && Array.isArray(currentUser.roles) && currentUser.roles.includes(role); }
+    function isAdmin() { return hasRole('ADMIN'); }
+    function canManageStaff() { return hasRole('ADMIN') || hasRole('QUAN_LY'); }
+    function canCreateProject() { return hasRole('ADMIN') || hasRole('SALES') || hasRole('QUAN_LY'); }
+    function canUseRole(role) { return hasRole(role) || (role === 'QUAN_LY' && isAdmin()); }
+    function effectiveRoles() { return currentUser?.roles || []; }
+
+    function updateAuthUI() {
+        const label = document.getElementById('current-user-label');
+        const btnLogin = document.getElementById('btn-login');
+        const btnLogout = document.getElementById('btn-logout');
+        const resetBtn = document.getElementById('btn-reset-data');
+        if (currentUser) {
+            const roles = (currentUser.roles || []).map(r => ROLE_LABELS[r] || r).join(', ');
+            label.textContent = `Đăng nhập: ${currentUser.name || currentUser.username} (${roles})`;
+            label.className = 'c-green';
+            btnLogin.style.display = 'none';
+            btnLogout.style.display = 'inline-block';
+        } else {
+            label.textContent = serverMode ? 'Chưa đăng nhập (cần đăng nhập để dùng dữ liệu chung)' : 'Chế độ local (không cần đăng nhập)';
+            label.className = serverMode ? 'c-amber' : 'c-muted';
+            btnLogin.style.display = serverMode ? 'inline-block' : 'none';
+            btnLogout.style.display = 'none';
+        }
+        if (resetBtn) resetBtn.style.display = (!serverMode || isAdmin()) ? 'inline-block' : 'none';
+        const addStaffBtn = document.getElementById('btn-add-staff');
+        if (addStaffBtn) addStaffBtn.style.display = (!serverMode || canManageStaff()) ? 'inline-block' : 'none';
+        const adminBox = document.getElementById('admin-users-box');
+        if (adminBox) adminBox.style.display = (serverMode && isAdmin()) ? 'block' : 'none';
+        renderRoleButtons();
+    }
+
+    function renderRoleButtons() {
+        const container = document.querySelector('.role-switch');
+        if (!container) return;
+        // keep staff select
+        const staffSel = document.getElementById('active-staff-select');
+        const allowed = serverMode ? effectiveRoles() : ['SALES','QUAN_LY','NHAN_SU'];
+        const order = ['SALES','QUAN_LY','NHAN_SU'];
+        const buttons = order.filter(r => allowed.includes(r) || (!serverMode)).map(r => {
+            const label = r === 'SALES' ? 'SALES' : (r === 'QUAN_LY' ? 'QUẢN LÝ' : 'NHÂN SỰ');
+            return `<button type="button" class="role-btn ${state.role===r?'btn-active':''}" data-role="${r}" onclick="setRole('${r}')">${label}</button>`;
+        }).join('');
+        container.innerHTML = `<span style="color:var(--muted); margin-right:2px;">VAI TRÒ:</span>${buttons}`;
+        container.appendChild(staffSel);
+        if (!allowed.includes(state.role) && allowed.length) {
+            const fallback = allowed.includes('QUAN_LY') ? 'QUAN_LY' : (allowed.includes('SALES') ? 'SALES' : 'NHAN_SU');
+            selectedRole = fallback;
+            state.role = fallback;
+            try { localStorage.setItem('HAM_PM_ROLE', fallback); } catch {}
+        }
+    }
+
+    // (apiFetch defined later with apiBase support)
+
+    function openLoginModal() {
+        document.getElementById('login-error').textContent = '';
+        document.getElementById('modal-login').classList.add('open');
+        setTimeout(() => document.getElementById('login-username')?.focus(), 50);
+    }
+    function closeLoginModal() { document.getElementById('modal-login').classList.remove('open'); }
+
+    function useLocalMode() {
+        serverMode = false;
+        currentUser = null;
+        state = loadStateLocal();
+        applyLocalRoleSelection();
+        updateAuthUI();
+        applyStateToUI();
+        closeLoginModal();
+        setSyncStatus('LOCAL: đang dùng chế độ local trên máy này');
+        toast('Đã chuyển sang chế độ local.', 'var(--amber)');
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        const errEl = document.getElementById('login-error');
+        errEl.textContent = '';
+        try {
+            const res = await fetch(apiBase() + '/api/login', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, password }) });
+            const data = await res.json().catch(()=>({}));
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Đăng nhập thất bại');
+            currentUser = data.user;
+            serverMode = true;
+            document.getElementById('login-password').value = '';
+            updateAuthUI();
+            await loadStateFromServer(false);
+            if (currentUser) {
+                closeLoginModal();
+                toast(`Đăng nhập thành công: ${currentUser.name}`, 'var(--green)');
+            } else {
+                // cookie/session didn't stick; keep modal open with message
+                errEl.textContent = 'Đăng nhập xong nhưng chưa giữ được phiên. Hãy mở bằng http://localhost:3000 và thử lại.';
+            }
+        } catch (err) {
+            errEl.textContent = err.message || 'Đăng nhập thất bại';
+        }
+    }
+
+    async function logout() {
+        try { await fetch('/api/logout', { method:'POST', credentials:'same-origin' }); } catch {}
+        currentUser = null;
+        updateAuthUI();
+        toast('Đã đăng xuất.', 'var(--amber)');
+        openLoginModal();
+    }
+
+    async function loadCurrentUser() {
+        try {
+            const res = await fetch('/api/me', { credentials:'same-origin' });
+            if (!res.ok) { currentUser = null; return null; }
+            const data = await res.json();
+            currentUser = data.user || null;
+            return currentUser;
+        } catch { currentUser = null; return null; }
     }
 
     function nowStamp() {
@@ -1040,12 +1229,19 @@
 
     // ==================== ROLE & NAVIGATION ====================
     function setRole(role) {
+        if (serverMode && currentUser && !canUseRole(role)) {
+            toast('Tài khoản này không có quyền vai trò đó.', 'var(--red)');
+            renderRoleButtons();
+            return;
+        }
         selectedRole = role;
         state.role = role;
         try { localStorage.setItem('HAM_PM_ROLE', role); } catch {}
+        renderRoleButtons();
         renderHeader();
         renderAll();
-        toast(`Đã chuyển vai trò: ${role.replace('_', ' ')}`);
+        const labels = { SALES:'Sales', QUAN_LY:'Quản lý', NHAN_SU:'Nhân sự' };
+        toast(`Đã chuyển vai trò: ${labels[role] || role}`);
     }
 
     function setActiveStaff(staffId) {
@@ -1067,6 +1263,7 @@
     }
 
     function renderHeader() {
+        renderRoleButtons();
         document.querySelectorAll('.role-btn').forEach(btn => {
             btn.classList.toggle('btn-active', btn.dataset.role === state.role);
         });
@@ -1077,15 +1274,19 @@
             state.activeStaffId = '';
             sel.innerHTML = '<option value="">Chưa có nhân sự</option>';
             sel.disabled = true;
+            updateAuthUI();
             return;
         }
         if (!state.staff.some(s => s.id === state.activeStaffId)) {
             state.activeStaffId = state.staff[0].id;
+            selectedActiveStaffId = state.activeStaffId;
+            try { localStorage.setItem('HAM_PM_ACTIVE_STAFF', selectedActiveStaffId); } catch {}
         }
         sel.disabled = false;
         sel.innerHTML = state.staff.map(s =>
             `<option value="${esc(s.id)}" ${s.id === state.activeStaffId ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)}</option>`
         ).join('');
+        updateAuthUI();
     }
 
     // ==================== RENDER DASHBOARD ====================
@@ -1284,18 +1485,20 @@
     function normalizeState(raw) {
         const base = getDefaultData();
         const s = (raw && typeof raw === 'object') ? raw : base;
-        const staff = Array.isArray(s.staff) && s.staff.length ? s.staff.map(x => ({
+        const staff = Array.isArray(s.staff) ? s.staff.map(x => ({
             id: String(x?.id || '').trim(),
             name: String(x?.name || '').trim(),
-            title: String(x?.title || '').trim()
+            title: String(x?.title || '').trim(),
+            position: String(x?.position || '')
         })).filter(x => x.id && x.name) : base.staff;
         const projects = Array.isArray(s.projects) ? s.projects.map(normalizeProjectData).filter(p => p.id && p.name) : base.projects;
         const activeStaffId = staff.some(x => x.id === s.activeStaffId) ? s.activeStaffId : (staff[0]?.id || '');
+        const roleFromStorage = ['SALES','QUAN_LY','NHAN_SU'].includes(selectedRole) ? selectedRole : base.role;
         return {
             ...base,
             ...s,
-            role: ['SALES','QUAN_LY','NHAN_SU'].includes(s.role) ? s.role : base.role,
-            activeStaffId,
+            role: ['SALES','QUAN_LY','NHAN_SU'].includes(roleFromStorage) ? roleFromStorage : base.role,
+            activeStaffId: (selectedActiveStaffId && staff.some(x => x.id === selectedActiveStaffId)) ? selectedActiveStaffId : activeStaffId,
             calYear: Number(s.calYear) || base.calYear,
             calMonth: Number.isFinite(Number(s.calMonth)) ? Number(s.calMonth) : base.calMonth,
             selectedDate: String(s.selectedDate || base.selectedDate),
@@ -1395,8 +1598,10 @@
 
         const stats = state.staff.map(s => {
             const mine = state.projects.filter(p => p.assignedTo === s.id);
+            const roleLabel = ({ADMIN:'Admin', QUAN_LY:'Quản lý', SALES:'Sales', NHAN_SU:'Nhân viên'})[s.position] || s.title || 'Nhân viên';
             return {
                 ...s,
+                roleLabel,
                 total: mine.length,
                 doing: mine.filter(p => p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA').length,
                 blocker: mine.filter(p => p.hasBlocker).length,
@@ -1409,7 +1614,7 @@
             <div class="kpi-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <span class="c-green"><strong>${esc(s.id)}</strong></span>
-                    <span class="c-muted" style="font-size:11px;">${esc(s.title)}</span>
+                    <span class="c-muted" style="font-size:11px;">${esc(s.roleLabel || s.title)}</span>
                 </div>
                 <div style="font-size:14px; font-weight:700; margin-bottom:8px;">${esc(s.name)}</div>
                 <div style="font-size:11.5px; display:flex; flex-wrap:wrap; gap:8px;">
@@ -1425,7 +1630,7 @@
             <tr>
                 <td class="c-green">${esc(s.id)}</td>
                 <td><strong>${esc(s.name)}</strong></td>
-                <td>${esc(s.title)}</td>
+                <td>${esc(s.roleLabel || s.title)}</td>
                 <td>${s.total}</td>
                 <td class="c-cyan">${s.doing}</td>
                 <td class="${s.blocker ? 'c-red' : 'c-muted'}">${s.blocker}</td>
@@ -1433,7 +1638,7 @@
                 <td class="c-green">${s.done}</td>
                 <td style="white-space:nowrap; display:flex; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="btn-cyan" onclick="showStaffProjects('${esc(s.id)}')">[XEM DA]</button>
-                    <button type="button" class="btn-red" onclick="deleteStaff('${esc(s.id)}')">[XÓA]</button>
+                    ${(!serverMode || canManageStaff()) ? `<button type="button" class="btn-red" onclick="deleteStaff('${esc(s.id)}')">[XÓA]</button>` : ''}
                 </td>
             </tr>
         `).join('') : '<tr><td colspan="9" class="c-muted" style="text-align:center; padding:16px;">&gt; Chưa có nhân sự.</td></tr>';
@@ -1558,7 +1763,12 @@
     }
 
     function openAddStaffModal() {
+        if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được thêm nhân sự.', 'var(--red)'); return; }
+        document.getElementById('s-id').value = '';
+        document.getElementById('s-name').value = '';
+        document.getElementById('s-role').value = 'NHAN_SU';
         document.getElementById('modal-staff').classList.add('open');
+        document.getElementById('s-id').focus();
     }
 
     function closeModal(id) {
@@ -1631,6 +1841,7 @@
 
     function handleCreateProject(e) {
         e.preventDefault();
+        if (serverMode && !canCreateProject()) { toast('Bạn không có quyền tạo dự án.', 'var(--red)'); return; }
         const name = document.getElementById('f-name').value.trim();
         const org = document.getElementById('f-org').value.trim();
         const type = document.getElementById('f-type').value;
@@ -1650,43 +1861,79 @@
             hasBlocker: false,
             driveLinks: [],
             feedbacks: [],
-            audit: [{ time: nowStamp(), by: 'SALES', action: 'Tạo dự án mới và gửi Quản lý duyệt.' }]
+            audit: [{ time: nowStamp(), by: (currentUser?.username || 'SALES').toUpperCase(), action: 'Tạo dự án mới và gửi Quản lý duyệt.' }]
         });
         state.projects.unshift(p);
-        addLog('WARN', `[SALES] Tạo & gửi duyệt dự án ${id}: ${name}.`);
+        addLog('WARN', `[${(currentUser?.username||'SALES').toUpperCase()}] Tạo & gửi duyệt dự án ${id}: ${name}.`);
         saveState();
         closeModal('modal-create');
         renderAll();
         toast(`Đã tạo ${id} và gửi Quản lý duyệt!`);
     }
 
-    function handleAddStaff(e) {
+    async function handleAddStaff(e) {
         e.preventDefault();
+        if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được thêm nhân sự.', 'var(--red)'); return; }
         const id = document.getElementById('s-id').value.trim().toUpperCase();
         const name = document.getElementById('s-name').value.trim();
-        const title = document.getElementById('s-role').value.trim();
+        const position = document.getElementById('s-role').value.trim();
+        const title = ({ADMIN:'Admin', QUAN_LY:'Quản lý', SALES:'Sales', NHAN_SU:'Nhân viên'})[position] || position;
+        if (!id || !name || !position) return;
+
+        if (serverMode) {
+            try {
+                const res = await apiFetch('/api/staff', { method:'POST', body: JSON.stringify({ id, name, position }) });
+                const data = await res.json().catch(()=>({}));
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thêm được nhân sự');
+                if (data.state) state = normalizeState(data.state);
+                if (!state.activeStaffId) state.activeStaffId = id;
+                closeModal('modal-staff');
+                renderAll();
+                await loadUsers();
+                toast(`Đã thêm ${id}. Tài khoản: ${id.toLowerCase()} / ${DEFAULT_PASSWORD}`, 'var(--green)');
+                return;
+            } catch (err) {
+                toast(err.message || 'Lỗi thêm nhân sự', 'var(--red)');
+                return;
+            }
+        }
+
         if (state.staff.some(s => s.id === id)) {
             toast(`Mã nhân sự ${id} đã tồn tại!`, 'var(--red)');
             return;
         }
-        state.staff.push({ id, name, title });
+        state.staff.push({ id, name, title, position });
         addLog('INFO', `[QUẢN LÝ] Thêm nhân sự mới ${id} ${name} (${title}).`);
         if (!state.activeStaffId) state.activeStaffId = id;
         saveState();
         closeModal('modal-staff');
         renderHeader();
         renderAll();
-        toast(`Đã thêm nhân sự ${id} ${name}`);
+        toast(`Đã thêm nhân sự ${id} ${name} (local).`);
     }
 
     async function deleteStaff(id) {
         const s = state.staff.find(x => x.id === id);
         if (!s) return;
+        if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được xóa nhân sự.', 'var(--red)'); return; }
         const affected = state.projects.filter(p => p.assignedTo === id).length;
         const msg = affected
-            ? `Xóa nhân sự ${s.id} ${s.name}?\n${affected} dự án đang giao cho người này sẽ chuyển về "Chưa giao".`
-            : `Xóa nhân sự ${s.id} ${s.name}?`;
+            ? `Xóa nhân sự ${s.id} ${s.name}?\n${affected} dự án đang giao cho người này sẽ chuyển về "Chưa giao".\nTài khoản đăng nhập (nếu có) cũng sẽ bị khóa.`
+            : `Xóa nhân sự ${s.id} ${s.name}?\nTài khoản đăng nhập (nếu có) cũng sẽ bị khóa.`;
         if (!confirm(msg)) return;
+        if (serverMode) {
+            try {
+                const data = await apiFetch('/api/staff/' + encodeURIComponent(id), { method:'DELETE' });
+                if (data.state) state = normalizeState(data.state);
+                if (state.activeStaffId === id) state.activeStaffId = state.staff[0]?.id || '';
+                renderHeader(); renderAll();
+                const detailBox = document.getElementById('staff-detail-box');
+                if (detailBox) detailBox.style.display = 'none';
+                await loadUsers();
+                toast(`Đã xóa nhân sự ${s.id}`);
+                return;
+            } catch (err) { toast(err.message || 'Lỗi xóa nhân sự', 'var(--red)'); return; }
+        }
         state.staff = state.staff.filter(x => x.id !== id);
         for (const p of state.projects) {
             if (p.assignedTo === id) {
@@ -2137,10 +2384,18 @@
 
     async function apiFetch(path, options = {}) {
         const res = await fetch(apiBase() + path, {
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
             ...options
         });
         const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+            currentUser = null;
+            updateAuthUI();
+            const err = new Error(data.error || 'Chưa đăng nhập');
+            err.code = 'UNAUTHORIZED';
+            throw err;
+        }
         if (!res.ok || data.ok === false) {
             throw new Error(data.error || `HTTP ${res.status}`);
         }
@@ -2172,21 +2427,35 @@
         }
     }
 
-    async function loadStateFromServer() {
+    async function loadStateFromServer(showToast = false) {
         try {
             const data = await apiFetch('/api/state');
             serverMode = true;
+            if (data.user) currentUser = data.user;
             state = normalizeState(data.state);
             applyLocalRoleSelection();
+            updateAuthUI();
             applyStateToUI();
+            if (isAdmin()) loadUsers();
             setSyncStatus('SERVER: dữ liệu dùng chung');
+            if (showToast) toast('Đã đồng bộ dữ liệu từ server');
         } catch (err) {
+            // If server is up but unauthenticated, stay in server mode and prompt login.
+            if (err && (err.code === 'UNAUTHORIZED' || String(err.message || '').includes('Chưa đăng nhập'))) {
+                serverMode = true;
+                currentUser = null;
+                updateAuthUI();
+                setSyncStatus('SERVER: cần đăng nhập để xem dữ liệu chung');
+                openLoginModal();
+                return;
+            }
             serverMode = false;
+            currentUser = null;
             state = loadStateLocal();
             applyLocalRoleSelection();
+            updateAuthUI();
             applyStateToUI();
             setSyncStatus('LOCAL: chưa kết nối server (chỉ lưu trên máy này)');
-            // Không spam lỗi khi mở file trực tiếp; chỉ hiện nhắc nhẹ.
             console.warn('HAM PM server unavailable, fallback to localStorage:', err);
         }
     }
@@ -2266,6 +2535,7 @@
     }
 
     async function resetSampleData() {
+        if (serverMode && !isAdmin()) { toast('Chỉ admin mới được xóa dữ liệu.', 'var(--red)'); return; }
         const msg = serverMode
             ? 'Xóa toàn bộ dữ liệu hiện tại trên server và tạo dữ liệu trống?'
             : 'Xóa toàn bộ dữ liệu local trên máy này và tạo dữ liệu trống?';
@@ -2346,28 +2616,146 @@
         renderDashboard();
         renderProjectsTable();
         renderStaff();
+        renderUsers();
         renderCalendar();
     }
 
-    // Auto refresh để thấy cập nhật từ người khác (chỉ khi đang kết nối server)
-    loadStateFromServer();
+    async function loadUsers() {
+        if (!serverMode || !isAdmin()) { allUsers = []; renderUsers(); return; }
+        try {
+            const data = await apiFetch('/api/users');
+            allUsers = Array.isArray(data.users) ? data.users : [];
+            renderUsers();
+        } catch (e) {
+            if (e && e.code === 'UNAUTHORIZED') return;
+            console.warn('loadUsers failed', e);
+        }
+    }
+
+    function renderUsers() {
+        const tbody = document.getElementById('users-tbody');
+        const box = document.getElementById('admin-users-box');
+        if (!tbody || !box) return;
+        const show = serverMode && isAdmin();
+        box.style.display = show ? 'block' : 'none';
+        if (!show) { tbody.innerHTML = ''; return; }
+        if (!allUsers.length) {
+            tbody.innerHTML = '<tr><td colspan="5" class="c-muted">Chưa có tài khoản.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = allUsers.map(u => {
+            const roleChecks = ['ADMIN','QUAN_LY','SALES','NHAN_SU'].map(r => `
+                <label style="display:inline-flex; align-items:center; gap:4px; margin-right:8px; font-size:11px;">
+                    <input type="checkbox" ${u.roles.includes(r)?'checked':''} onchange="toggleUserRole('${esc(u.username)}','${r}', this.checked)">
+                    ${ROLE_LABELS[r] || r}
+                </label>`).join('');
+            const isDefaultAdmin = u.username === 'admin';
+            return `
+                <tr>
+                    <td class="c-green" style="white-space:nowrap;">${esc(u.username)}</td>
+                    <td>${esc(u.name || '')}</td>
+                    <td>${roleChecks}</td>
+                    <td>${u.active ? '<span class="c-green">Đang hoạt động</span>' : '<span class="c-red">Đã khóa</span>'}</td>
+                    <td style="white-space:nowrap; display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn-amber" onclick="resetUserPassword('${esc(u.username)}')">[RESET MK]</button>
+                        ${!isDefaultAdmin ? `<button type="button" class="${u.active?'btn-red':'btn-green'}" onclick="toggleUserActive('${esc(u.username)}', ${u.active ? 'false':'true'})">[${u.active?'KHÓA':'MỞ'}]</button>` : '<span class="c-muted">Mặc định</span>'}
+                    </td>
+                </tr>`;
+        }).join('');
+    }
+
+    async function toggleUserRole(username, role, checked) {
+        const u = allUsers.find(x => x.username === username);
+        if (!u) return;
+        const roles = new Set(u.roles || []);
+        if (checked) roles.add(role); else roles.delete(role);
+        if (!roles.size) { toast('Tài khoản phải có ít nhất 1 vai trò.', 'var(--red)'); renderUsers(); return; }
+        try {
+            await apiFetch('/api/users/' + encodeURIComponent(username), { method:'PUT', body: JSON.stringify({ roles: Array.from(roles) }) });
+            await loadUsers();
+            toast(`Đã cập nhật vai trò cho ${username}`);
+        } catch (e) { toast(e.message || 'Lỗi cập nhật vai trò', 'var(--red)'); await loadUsers(); }
+    }
+
+    async function resetUserPassword(username) {
+        if (!confirm(`Reset mật khẩu cho ${username} về mặc định (${DEFAULT_PASSWORD})?`)) return;
+        try {
+            await apiFetch('/api/users/' + encodeURIComponent(username), { method:'PUT', body: JSON.stringify({ resetPassword: true, newPassword: DEFAULT_PASSWORD }) });
+            toast(`Đã reset mật khẩu ${username} về ${DEFAULT_PASSWORD}`, 'var(--green)');
+        } catch (e) { toast(e.message || 'Lỗi reset mật khẩu', 'var(--red)'); }
+    }
+
+    async function toggleUserActive(username, active) {
+        try {
+            await apiFetch('/api/users/' + encodeURIComponent(username), { method:'PUT', body: JSON.stringify({ active }) });
+            await loadUsers();
+            toast(`${active ? 'Đã mở khóa' : 'Đã khóa'} tài khoản ${username}`);
+        } catch (e) { toast(e.message || 'Lỗi cập nhật tài khoản', 'var(--red)'); }
+    }
+
+    async function initApp() {
+        renderHeader();
+        renderAll();
+        // File mode cannot carry HttpOnly session cookies to localhost API reliably -> use local mode.
+        if (location.protocol === 'file:') {
+            serverMode = false;
+            currentUser = null;
+            state = loadStateLocal();
+            applyLocalRoleSelection();
+            updateAuthUI();
+            applyStateToUI();
+            setSyncStatus('LOCAL (mở file trực tiếp): dữ liệu lưu trên máy này. Để dùng tài khoản/chia sẻ chung, mở http://localhost:3000 sau khi chạy server.');
+            return;
+        }
+        // detect server
+        try {
+            const health = await fetch(apiBase() + '/api/health', { credentials:'same-origin' });
+            if (health.ok) {
+                serverMode = true;
+                const me = await fetch(apiBase() + '/api/me', { credentials:'same-origin' });
+                if (me.ok) {
+                    const data = await me.json().catch(()=>({}));
+                    currentUser = data.user || null;
+                    updateAuthUI();
+                    await loadStateFromServer();
+                    return;
+                }
+                currentUser = null;
+                updateAuthUI();
+                setSyncStatus('SERVER: cần đăng nhập để xem dữ liệu chung');
+                openLoginModal();
+                return;
+            }
+        } catch {}
+        // no server
+        serverMode = false;
+        currentUser = null;
+        state = loadStateLocal();
+        applyLocalRoleSelection();
+        updateAuthUI();
+        applyStateToUI();
+        setSyncStatus('LOCAL: chưa kết nối server (chỉ lưu trên máy này)');
+    }
+
+    initApp();
     setInterval(async () => {
         if (document.querySelector('.modal-backdrop.open')) return; // tránh giật khi đang thao tác form
         if (serverMode) {
+            if (!currentUser) return;
             loadStateFromServer();
             return;
         }
         // Nếu đang local mode, thử kết nối lại server (chỉ tự chuyển khi dữ liệu local đang trống)
         try {
-            const data = await apiFetch('/api/state');
+            const health = await fetch(apiBase() + '/api/health', { credentials:'same-origin' });
+            if (!health.ok) return;
             const localIsEmpty = (!state.projects?.length && !state.staff?.length && !state.logs?.length);
             if (localIsEmpty) {
                 serverMode = true;
-                state = normalizeState(data.state);
-                applyLocalRoleSelection();
-                applyStateToUI();
-                setSyncStatus('SERVER: dữ liệu dùng chung');
-                toast('Đã kết nối lại server.');
+                currentUser = null;
+                updateAuthUI();
+                setSyncStatus('SERVER: cần đăng nhập để xem dữ liệu chung');
+                openLoginModal();
             } else {
                 setSyncStatus('LOCAL: chưa kết nối server (dữ liệu local đang có, F5 để đồng bộ server)');
             }
