@@ -600,8 +600,38 @@ function handleApi(req, res, url) {
 
   if (req.method === 'POST' && url.pathname === '/api/reset') {
     if (!hasRole(auth,'ADMIN')) return json(res,403,{ok:false,error:'Chỉ admin mới được xóa dữ liệu'});
-    const saved = writeState(getDefaultData());
-    return json(res, 200, { ok: true, state: saved });
+    return readBody(req).then((body) => {
+      const mode = String(body?.mode || 'all');
+      const state = readState();
+      let saved;
+      if (mode === 'projects') {
+        state.projects = [];
+        addLog(state, 'WARN', `[${auth.username}] Xóa dữ liệu dự án (giữ nhân sự).`);
+        saved = writeState(state);
+      } else if (mode === 'staff') {
+        const removed = state.staff.length;
+        state.staff = [];
+        state.activeStaffId = '';
+        for (const p of state.projects) {
+          p.assignedTo = '';
+          p.executorId = '';
+          p.paymentAssigneeId = '';
+          p.audit.push({ time: nowStamp(), by: auth.username.toUpperCase(), action: 'Xóa dữ liệu nhân sự: gỡ người phụ trách/thực hiện/thanh toán khỏi dự án.' });
+        }
+        addLog(state, 'WARN', `[${auth.username}] Xóa dữ liệu nhân sự (${removed} người, giữ dự án).`);
+        saved = writeState(state);
+        // khóa các tài khoản không phải admin (giữ admin)
+        const users = readUsers();
+        let changed = false;
+        for (const u of users) {
+          if (u.username !== 'admin') { u.active = false; changed = true; }
+        }
+        if (changed) writeUsers(users);
+      } else {
+        saved = writeState(getDefaultData());
+      }
+      return json(res, 200, { ok: true, state: saved, mode });
+    }).catch((err) => json(res, 400, { ok:false, error: err.message || 'Invalid request' }));
   }
 
   return json(res, 404, { ok: false, error: 'Not found' });

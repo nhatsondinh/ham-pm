@@ -632,7 +632,7 @@
             <button type="button" onclick="exportJSON()" title="Xuất dữ liệu ra file JSON">[XUẤT JSON]</button>
             <button type="button" onclick="document.getElementById('import-file').click()" title="Nhập dữ liệu từ file JSON">[NHẬP JSON]</button>
             <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJSON(event)">
-            <button type="button" class="btn-amber" id="btn-reset-data" onclick="resetSampleData()" title="Xóa toàn bộ dữ liệu trên server">[XÓA DỮ LIỆU]</button>
+            <button type="button" class="btn-amber" id="btn-reset-data" onclick="resetSampleData()" title="Xóa dữ liệu (chỉ admin)">[XÓA DỮ LIỆU]</button>
         </div>
     </header>
 
@@ -1156,7 +1156,7 @@
             btnLogin.style.display = serverMode ? 'inline-block' : 'none';
             btnLogout.style.display = 'none';
         }
-        if (resetBtn) resetBtn.style.display = (serverMode && isAdmin()) ? 'inline-block' : 'none';
+        if (resetBtn) resetBtn.style.display = (!serverMode || isAdmin()) ? 'inline-block' : 'none';
         const addStaffBtn = document.getElementById('btn-add-staff');
         if (addStaffBtn) addStaffBtn.style.display = (!serverMode || canManageStaff()) ? 'inline-block' : 'none';
         const adminBox = document.getElementById('admin-users-box');
@@ -2904,21 +2904,48 @@
 
     async function resetSampleData() {
         if (serverMode && !isAdmin()) { toast('Chỉ admin mới được xóa dữ liệu.', 'var(--red)'); return; }
-        const msg = serverMode
-            ? 'Xóa toàn bộ dữ liệu hiện tại trên server và tạo dữ liệu trống?'
-            : 'Xóa toàn bộ dữ liệu local trên máy này và tạo dữ liệu trống?';
-        if (!confirm(msg)) return;
+
+        const choice = prompt(
+`CHỌN KIỂU XÓA DỮ LIỆU (chỉ Admin)
+1 = Xóa toàn bộ dữ liệu
+2 = Chỉ xóa dữ liệu dự án
+3 = Chỉ xóa dữ liệu nhân sự
+(Để trống hoặc bấm Hủy để thoát)`,
+'1'
+        );
+        if (choice === null) return;
+        const mode = ({ '1':'all', '2':'projects', '3':'staff' })[String(choice).trim()];
+        if (!mode) { toast('Lựa chọn không hợp lệ.', 'var(--red)'); return; }
+
+        const msgMap = {
+            all: serverMode ? 'Xóa TOÀN BỘ dữ liệu trên server và tạo dữ liệu trống?' : 'Xóa TOÀN BỘ dữ liệu local và tạo dữ liệu trống?',
+            projects: serverMode ? 'Xóa TOÀN BỘ DỰ ÁN trên server? (Giữ lại nhân sự)' : 'Xóa TOÀN BỘ DỰ ÁN local? (Giữ lại nhân sự)',
+            staff: serverMode ? 'Xóa TOÀN BỘ NHÂN SỰ trên server? (Giữ lại dự án, sẽ gỡ người phụ trách)' : 'Xóa TOÀN BỘ NHÂN SỰ local? (Giữ lại dự án, sẽ gỡ người phụ trách)'
+        };
+        if (!confirm(msgMap[mode])) return;
+
         if (!serverMode) {
-            state = normalizeState(getDefaultData());
+            if (mode === 'projects') {
+                state.projects = [];
+                addLog('WARN', '[LOCAL] Xóa toàn bộ dữ liệu dự án (giữ nhân sự).');
+            } else if (mode === 'staff') {
+                state.staff = [];
+                state.activeStaffId = '';
+                state.projects = (state.projects || []).map(p => ({ ...p, assignedTo:'', executorId:p.executorId||'', paymentAssigneeId:p.paymentAssigneeId||'' }));
+                addLog('WARN', '[LOCAL] Xóa toàn bộ dữ liệu nhân sự (giữ dự án).');
+            } else {
+                state = normalizeState(getDefaultData());
+            }
             applyLocalRoleSelection();
             saveStateLocal();
             renderHeader(); renderAll();
             closeModal('modal-detail'); closeModal('modal-create'); closeModal('modal-staff');
-            toast('Đã làm trống dữ liệu local');
+            toast(mode === 'all' ? 'Đã xóa toàn bộ dữ liệu local' : (mode === 'projects' ? 'Đã xóa dữ liệu dự án (local)' : 'Đã xóa dữ liệu nhân sự (local)'));
             return;
         }
+
         try {
-            const data = await apiFetch('/api/reset', { method: 'POST', body: '{}' });
+            const data = await apiFetch('/api/reset', { method: 'POST', body: JSON.stringify({ mode }) });
             state = normalizeState(data.state);
             applyLocalRoleSelection();
             renderHeader();
@@ -2926,9 +2953,9 @@
             closeModal('modal-detail');
             closeModal('modal-create');
             closeModal('modal-staff');
-            toast('Đã làm trống dữ liệu trên server');
+            toast(mode === 'all' ? 'Đã xóa toàn bộ dữ liệu trên server' : (mode === 'projects' ? 'Đã xóa dữ liệu dự án trên server' : 'Đã xóa dữ liệu nhân sự trên server'));
         } catch (err) {
-            toast('Lỗi reset dữ liệu: ' + err.message, 'var(--red)');
+            toast('Lỗi xóa dữ liệu: ' + err.message, 'var(--red)');
         }
     }
 
