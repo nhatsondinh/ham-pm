@@ -1014,6 +1014,31 @@
     </div>
 </div>
 
+<!-- MODAL: SỬA EMAIL NHÂN SỰ -->
+<div class="modal-backdrop" id="modal-staff-email">
+    <div class="modal" style="max-width:460px;">
+        <div class="box-header">
+            <span>┌─ CẬP NHẬT EMAIL NHÂN SỰ</span>
+            <button type="button" onclick="closeModal('modal-staff-email')">[X ĐÓNG]</button>
+        </div>
+        <form class="modal-body" onsubmit="saveStaffEmail(event)">
+            <input type="hidden" id="se-id">
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <div class="c-muted" id="se-staff-label" style="font-size:12px;"></div>
+                <div>
+                    <label class="field-label">Email nhân sự</label>
+                    <input type="email" id="se-email" placeholder="VD: nhanvien@congty.com">
+                </div>
+                <div class="c-muted" style="font-size:11px;">Để trống và bấm Lưu để xóa email.</div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+                    <button type="button" onclick="closeModal('modal-staff-email')">[HỦY]</button>
+                    <button type="submit" class="btn-green">[LƯU EMAIL]</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1954,25 +1979,38 @@
         toast(`Đã thêm nhân sự ${id} ${name} (local).`);
     }
 
-    async function editStaffEmail(id) {
+    function editStaffEmail(id) {
         const s = state.staff.find(x => x.id === id);
         if (!s) return;
         if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được sửa email.', 'var(--red)'); return; }
-        const email = prompt(`Nhập email cho ${s.id} ${s.name} (để trống rồi OK để xóa email):`, s.email || '');
-        if (email === null) return;
-        const val = String(email).trim();
+        document.getElementById('se-id').value = s.id;
+        document.getElementById('se-email').value = s.email || '';
+        document.getElementById('se-staff-label').textContent = `${s.id} - ${s.name}`;
+        document.getElementById('modal-staff-email').classList.add('open');
+        setTimeout(() => document.getElementById('se-email')?.focus(), 50);
+    }
+
+    async function saveStaffEmail(e) {
+        e.preventDefault();
+        const id = document.getElementById('se-id').value.trim();
+        const val = document.getElementById('se-email').value.trim();
+        const s = state.staff.find(x => x.id === id);
+        if (!s) return;
         if (serverMode) {
             try {
                 const data = await apiFetch('/api/staff/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ email: val }) });
                 if (data.state) state = normalizeState(data.state);
+                closeModal('modal-staff-email');
                 renderAll();
-                toast(val ? `Đã cập nhật email cho ${s.id}` : `Đã xóa email của ${s.id}`);
-            } catch (e) { toast(e.message || 'Lỗi cập nhật email', 'var(--red)'); }
+                toast(val ? `Đã cập nhật email cho ${id}` : `Đã xóa email của ${id}`);
+            } catch (err) { toast(err.message || 'Lỗi cập nhật email', 'var(--red)'); }
             return;
         }
         s.email = val;
-        saveState(); renderAll();
-        toast(val ? `Đã cập nhật email cho ${s.id} (local)` : `Đã xóa email của ${s.id} (local)`);
+        saveState();
+        closeModal('modal-staff-email');
+        renderAll();
+        toast(val ? `Đã cập nhật email cho ${id} (local)` : `Đã xóa email của ${id} (local)`);
     }
 
     async function deleteStaff(id) {
@@ -2055,14 +2093,20 @@
                     </div>
                 `;
             } else if (p.status === 'CHO_KIEM_TRA') {
+                const paymentOpts = state.staff
+                    .filter(s => s.id !== (p.executorId || p.assignedTo))
+                    .map(s => `<option value="${esc(s.id)}" ${p.assignedTo === s.id ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)} (${esc(s.title || '')})</option>`)
+                    .join('');
                 actionBlock = `
                     <div class="box" style="border-color:var(--amber);">
                         <div class="box-header" style="color:var(--amber);">[QUẢN LÝ] KIỂM TRA HỒ SƠ (LẦN DUYỆT)</div>
                         <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
+                            <div class="c-muted" style="font-size:11.5px;">Nhân sự thực hiện hiện tại: <span class="c-cyan">${esc(p.executorId || p.assignedTo || '-')}</span></div>
                             <div>
-                                <label class="field-label">Nếu đạt: chọn nhân sự tiếp quản hồ sơ thanh toán</label>
+                                <label class="field-label">Nếu đạt: chọn nhân sự tiếp quản hồ sơ thanh toán (khác người thực hiện)</label>
                                 <select id="mgr-payment-staff">
-                                    ${staffOpts}
+                                    <option value="">-- Chọn nhân sự thanh toán --</option>
+                                    ${paymentOpts || staffOpts}
                                 </select>
                             </div>
                             <div>
@@ -2525,6 +2569,7 @@
         const paymentStaffId = document.getElementById('mgr-payment-staff')?.value || '';
         const note = document.getElementById('mgr-fix-note')?.value.trim() || '';
         if (!paymentStaffId) { toast('Vui lòng chọn nhân sự tiếp quản hồ sơ thanh toán!', 'var(--red)'); return; }
+        if (paymentStaffId === (p.executorId || p.assignedTo)) { toast('Nhân sự thanh toán phải khác nhân sự thực hiện.', 'var(--red)'); return; }
         const staff = state.staff.find(s => s.id === paymentStaffId);
         p.status = 'CHO_THANH_TOAN';
         p.assignedTo = paymentStaffId;
