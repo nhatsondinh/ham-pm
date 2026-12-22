@@ -1164,6 +1164,16 @@
         renderRoleButtons();
     }
 
+    function myStaffId() {
+        if (!serverMode || !currentUser) return '';
+        const uname = String(currentUser.username || '').trim().toUpperCase();
+        const found = state.staff.find(s => String(s.id || '').trim().toUpperCase() === uname);
+        return found ? found.id : '';
+    }
+    function isLockedStaffView() {
+        return !!(serverMode && currentUser && state.role === 'NHAN_SU' && !canManageStaff());
+    }
+
     function renderRoleButtons() {
         const container = document.querySelector('.role-switch');
         if (!container) return;
@@ -1315,6 +1325,10 @@
     }
 
     function setActiveStaff(staffId) {
+        if (isLockedStaffView()) {
+            const mine = myStaffId();
+            if (mine) staffId = mine;
+        }
         selectedActiveStaffId = staffId;
         state.activeStaffId = staffId;
         try { localStorage.setItem('HAM_PM_ACTIVE_STAFF', staffId); } catch {}
@@ -1347,15 +1361,27 @@
             updateAuthUI();
             return;
         }
+        // Nếu là tài khoản nhân sự thường, khóa về đúng tài khoản của mình
+        if (isLockedStaffView()) {
+            const mine = myStaffId();
+            if (mine) {
+                state.activeStaffId = mine;
+                selectedActiveStaffId = mine;
+            }
+        }
         if (!state.staff.some(s => s.id === state.activeStaffId)) {
             state.activeStaffId = state.staff[0].id;
             selectedActiveStaffId = state.activeStaffId;
             try { localStorage.setItem('HAM_PM_ACTIVE_STAFF', selectedActiveStaffId); } catch {}
         }
         sel.disabled = false;
-        sel.innerHTML = state.staff.map(s =>
+        const options = isLockedStaffView()
+            ? state.staff.filter(s => s.id === state.activeStaffId)
+            : state.staff;
+        sel.innerHTML = options.map(s =>
             `<option value="${esc(s.id)}" ${s.id === state.activeStaffId ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)}</option>`
         ).join('');
+        sel.disabled = isLockedStaffView();
         updateAuthUI();
     }
 

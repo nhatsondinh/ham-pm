@@ -19,7 +19,7 @@ Sau đó mở: http://localhost:3000
 ### Cách 2 (bằng terminal)
 ```bash
 cd ham-pm
-npm run server
+npm.cmd run server
 ```
 Rồi mở: http://localhost:3000
 

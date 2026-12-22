@@ -646,10 +646,20 @@ const server = http.createServer((req, res) => {
   return serveStatic(req, res, url);
 });
 
+server.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(`[HAM-PM] Port ${PORT} đang được dùng. Hãy đổi PORT (vd set PORT=3001) hoặc tắt tiến trình đang dùng port này.`);
+    process.exit(1);
+  }
+  console.error('[HAM-PM] Server error:', err);
+  process.exit(1);
+});
+
 server.listen(PORT, HOST, () => {
-  console.log(`[HAM-PM] Server running at http://${HOST}:${PORT}`);
-  console.log(`[HAM-PM] Open: http://localhost:${PORT}`);
+  const shownHost = (HOST === '0.0.0.0' || HOST === '::') ? 'localhost' : HOST;
+  console.log(`[HAM-PM] Server running at http://${shownHost}:${PORT}`);
+  if (HOST === '0.0.0.0' || HOST === '::') {
+    console.log(`[HAM-PM] LAN mode: use http://<IP-may-chu>:${PORT} from other devices`);
+  }
   console.log(`[HAM-PM] Data file: ${DB_PATH}`);
-  console.log(`[HAM-PM] Users file: ${USERS_PATH}`);
-  console.log(`[HAM-PM] Default admin: admin / ${DEFAULT_PASSWORD}`);
 });
