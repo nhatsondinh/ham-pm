@@ -504,6 +504,7 @@ function handleApi(req, res, url) {
       if (!id || !name) return json(res, 400, { ok: false, error: 'Thiếu mã/tên nhân sự' });
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res, 400, { ok:false, error: 'Email không hợp lệ' });
       if (state.staff.some((s) => s.id === id)) return json(res, 409, { ok: false, error: `Mã nhân sự ${id} đã tồn tại` });
+      if (email && state.staff.some((s) => String(s.email || '').toLowerCase() === email)) return json(res, 409, { ok:false, error: 'Email này đã được dùng cho nhân sự khác' });
       state.staff.push({ id, name, email, position, title: ROLE_LABELS[position] });
       addLog(state, 'INFO', `[${auth.username}] Thêm nhân sự mới ${id} ${name} (${ROLE_LABELS[position]})${email ? ` <${email}>` : ''}.`);
       const saved = writeState(state);
