@@ -524,6 +524,10 @@ function handleApi(req, res, url) {
       if (body.email != null) {
         const email = safeText(body.email, 160).toLowerCase();
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res, 400, { ok:false, error:'Email không hợp lệ' });
+        // Cho phép để trống để xóa email; chặn trùng email với nhân sự khác
+        if (email && state.staff.some(s => s.id !== id && String(s.email || '').toLowerCase() === email)) {
+          return json(res, 409, { ok:false, error:'Email này đã được dùng cho nhân sự khác' });
+        }
         staff.email = email;
       }
       addLog(state, 'INFO', `[${auth.username}] Cập nhật nhân sự ${id}${staff.email ? ` (email: ${staff.email})` : ''}.`);

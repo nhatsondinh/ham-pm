@@ -1958,7 +1958,7 @@
         const s = state.staff.find(x => x.id === id);
         if (!s) return;
         if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được sửa email.', 'var(--red)'); return; }
-        const email = prompt(`Nhập email cho ${s.id} ${s.name}:`, s.email || '');
+        const email = prompt(`Nhập email cho ${s.id} ${s.name} (để trống rồi OK để xóa email):`, s.email || '');
         if (email === null) return;
         const val = String(email).trim();
         if (serverMode) {
@@ -1966,13 +1966,13 @@
                 const data = await apiFetch('/api/staff/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ email: val }) });
                 if (data.state) state = normalizeState(data.state);
                 renderAll();
-                toast(`Đã cập nhật email cho ${s.id}`);
+                toast(val ? `Đã cập nhật email cho ${s.id}` : `Đã xóa email của ${s.id}`);
             } catch (e) { toast(e.message || 'Lỗi cập nhật email', 'var(--red)'); }
             return;
         }
         s.email = val;
         saveState(); renderAll();
-        toast(`Đã cập nhật email cho ${s.id} (local)`);
+        toast(val ? `Đã cập nhật email cho ${s.id} (local)` : `Đã xóa email của ${s.id} (local)`);
     }
 
     async function deleteStaff(id) {
@@ -2510,7 +2510,8 @@
         p.progress = 100;
         p.status = 'CHO_KIEM_TRA';
         const linkNote = p.driveLinks.length ? ` (có ${p.driveLinks.length} link Drive)` : ' (chưa có link Drive)';
-        p.audit.push({ time: stamp, by: state.activeStaffId, action: `Đạt 100% và gửi Quản lý kiểm tra${linkNote}.` });
+        p.feedbacks.forEach(f => { if (f.type === 'YÊU CẦU SỬA') f.resolved = true; });
+        p.audit.push({ time: stamp, by: state.activeStaffId, action: `Đạt 100% và gửi Quản lý kiểm tra${linkNote}${p.executorId && p.executorId === state.activeStaffId ? ' (nộp lại sau bổ sung)' : ''}.` });
         addLog('INFO', `[${state.activeStaffId}] Gửi Quản lý kiểm tra ${p.id} (100%)${addedCount ? ` + ${addedCount} link Drive mới` : ''}.`);
         saveState();
         renderAll();
