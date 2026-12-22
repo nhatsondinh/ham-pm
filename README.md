@@ -1,4 +1,4 @@
-# HAM PM - Hướng dẫn sử dụng
+# HAM PM - Hướng dẫn sử dụng (v3.0.3)
 
 HAM PM là ứng dụng web quản lý dự án cho nhóm (vai trò **Sales / Quản lý / Nhân sự**). Ứng dụng chạy trên server nội bộ, dữ liệu lưu chung bằng SQLite nên **mọi người vào cùng link sẽ thấy và cập nhật cùng một dữ liệu**.
 
@@ -182,7 +182,7 @@ Ví dụ: `http://192.168.1.10:3000`
 - Vì dữ liệu nằm trên server, mọi người dùng chung sẽ thấy cùng dữ liệu.
 - Nên sao lưu định kỳ bằng nút **[XUẤT JSON]** hoặc copy cả thư mục `data/`.
 
-## Ghi chú phiên bản 3.0
+## Ghi chú phiên bản 3.0.3
 - Thêm nút **[XÓA DỮ LIỆU]** chỉ hiển thị cho tài khoản **Admin** (khi dùng chế độ server).
 - Thêm phân loại dự án 2 cấp: **Nhóm dịch vụ chính** + **Loại dự án con**.
 - Một dự án hoàn thành có thể tính cho **2 người**: **người thực hiện (kỹ thuật)** và **người thực hiện hồ sơ thanh toán**.
