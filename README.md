@@ -205,21 +205,24 @@ Ví dụ: `http://192.168.1.10:3000`
 
 Khi chọn **NHÂN SỰ**, chọn thêm tên nhân sự ở ô bên cạnh để xem đúng việc của người đó.
 
-### 5.2. Thêm nhân sự (có nút xóa)
+### 5.2. Thêm nhân sự (có email + xóa)
 
 1. Vào tab **[3] NHÂN SỰ**.
 2. Bấm **[+ THÊM NHÂN SỰ]**.
-3. Nhập `Mã nhân sự`, `Họ tên`, `Chức vụ` → **[LƯU NHÂN SỰ]**.
+3. Nhập `Mã nhân viên (tên tài khoản)`, `Họ tên`, `Email nhân sự` (để nhận nhắc việc), chọn `Chức vụ/Vai trò` → **[LƯU & TẠO TÀI KHOẢN]**.
 
-Xóa nhân sự:
-- Bấm **[XÓA]** ở dòng nhân sự cần xóa.
-- Nếu nhân sự đang được giao dự án, hệ thống sẽ gỡ nhân sự khỏi các dự án đó (chuyển về “Chưa giao”).
+Quản lý/Admin có thể:
+- Bấm **[EMAIL]** để cập nhật email nhân sự.
+- Bấm **[XÓA]** để xóa nhân sự (các dự án đang giao sẽ chuyển về “Chưa giao”, tài khoản bị khóa).
 
-### 5.3. Tạo dự án mới (mã tự tạo)
+### 5.3. Tạo dự án mới (mã tự tạo + checklist hồ sơ)
 
 1. Chọn vai trò **SALES** (hoặc bấm **[+ TẠO DỰ ÁN MỚI]** ở tab Dự án).
-2. Điền thông tin: Tên dự án, Đơn vị chủ quản, Loại dự án, Địa điểm, Hạn nộp, Hồ sơ yêu cầu...
-3. Bấm **[GỬI QUẢN LÝ DUYỆT]**.
+2. Điền thông tin: Tên dự án, Đơn vị chủ quản, Loại dự án, Địa điểm, Hạn nộp...
+3. Ở ô **Hồ sơ yêu cầu**, nhập các sản phẩm/hồ sơ cần nộp, **cách nhau bởi dấu phẩy**.
+   - Ví dụ: `ĐKKD, Mẫu sản phẩm, Phiếu kiểm nghiệm, Hồ sơ công bố`
+   - Hệ thống sẽ tự tạo **checklist** cho nhân sự tick khi làm xong từng mục.
+4. Bấm **[GỬI QUẢN LÝ DUYỆT]**.
 
 **Mã dự án tự tạo** theo cấu trúc:
 
@@ -237,14 +240,26 @@ Ví dụ:
 - `GNG_QNA_001`
 - `MSVT_HCM_002`
 
-### 5.4. Quản lý duyệt và giao việc
+### 5.4. Quản lý duyệt, kiểm tra, chuyển thanh toán
 
 1. Chọn vai trò **QUẢN LÝ**.
 2. Vào Dashboard/Dự án, mở dự án có trạng thái **Chờ duyệt**.
 3. Chọn nhân sự thực hiện, nhập ghi chú (nếu có).
 4. Bấm:
-   - **[DUYỆT & GIAO VIỆC]** để chuyển sang Đang thực hiện, hoặc
-   - **[YÊU CẦU SALES BỔ SUNG]** nếu hồ sơ chưa đủ.
+   - **[DUYỆT & GIAO VIỆC]** để chuyển sang “Đang thực hiện”.
+   - **[YÊU CẦU SALES BỔ SUNG]** nếu thiếu hồ sơ.
+
+Sau khi giao việc, hệ thống sẽ hỏi mở email nhắc nhận việc (mailto) tới email nhân sự, **CC `dinhnhatson@huaf.edu.vn`**.
+
+Khi dự án ở trạng thái **“Chờ kiểm tra”**:
+- **Đạt** → bấm **[ĐẠT - CHUYỂN HỒ SƠ THANH TOÁN]** và chọn **nhân sự tiếp quản thanh toán/hồ sơ**.
+- **Không đạt** → bấm **[KHÔNG ĐẠT - TRẢ NHÂN VIÊN BỔ SUNG]** (hệ thống trả về đúng nhân viên phụ trách để bổ sung).
+
+Quy trình lặp:
+`Nhân viên bổ sung -> gửi kiểm tra lại -> Quản lý duyệt lần 2 -> Đạt thì chuyển thanh toán / Không đạt thì trả bổ sung tiếp`.
+
+Khi ở trạng thái **“Chờ thanh toán/hồ sơ”**:
+- Nhân sự tiếp quản hoặc Quản lý xác nhận hoàn tất để chuyển **Hoàn thành**.
 
 ### 5.5. Nhân sự cập nhật tiến độ / gửi Drive / báo vướng mắc
 

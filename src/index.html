@@ -377,6 +377,7 @@
         .badge-DANG_THUC_HIEN { color: var(--cyan); background: rgba(0, 217, 255, 0.08); }
         .badge-CHO_KIEM_TRA { color: var(--amber); background: rgba(255, 184, 0, 0.14); }
         .badge-CAN_SUA_CHUA { color: var(--red); background: rgba(255, 77, 77, 0.14); }
+        .badge-CHO_THANH_TOAN { color: var(--cyan); background: rgba(0, 217, 255, 0.10); }
         .badge-HOAN_THANH { color: var(--green); background: rgba(0, 255, 136, 0.08); }
 
         /* Tables */
@@ -710,6 +711,7 @@
                             <option value="DANG_THUC_HIEN">Đang thực hiện</option>
                             <option value="CHO_KIEM_TRA">Chờ kiểm tra</option>
                             <option value="CAN_SUA_CHUA">Cần sửa chữa</option>
+                            <option value="CHO_THANH_TOAN">Chờ thanh toán/hồ sơ</option>
                             <option value="HOAN_THANH">Hoàn thành</option>
                         </select>
                         <select id="filter-type" onchange="renderProjectsTable()">
@@ -780,6 +782,7 @@
                             </thead>
                             <tbody id="staff-tbody"></tbody>
                         </table>
+                        <div class="c-muted" style="font-size:11px; margin-top:8px;">Tip: bấm [EMAIL] để admin cập nhật email nhân sự (dùng khi gửi mail nhắc nhận việc).</div>
                     </div>
                 </div>
             </div>
@@ -942,7 +945,8 @@
                 </div>
                 <div class="form-full">
                     <label class="field-label">Hồ sơ yêu cầu</label>
-                    <textarea id="f-docs" rows="2" placeholder="VD: ĐKKD, mẫu sản phẩm, phiếu kiểm nghiệm, đơn đăng ký..."></textarea>
+                    <textarea id="f-docs" rows="2" placeholder="VD: ĐKKD, mẫu sản phẩm, phiếu kiểm nghiệm, đơn đăng ký... (cách nhau bởi dấu phẩy)"></textarea>
+                    <div class="c-muted" style="font-size:11px; margin-top:4px;">Mỗi mục cách nhau bởi dấu phẩy sẽ tự tạo checklist cho nhân sự.</div>
                 </div>
                 <div class="form-full">
                     <label class="field-label">Lưu ý khác</label>
@@ -984,6 +988,10 @@
                 <div>
                     <label class="field-label">Họ tên *</label>
                     <input type="text" id="s-name" required placeholder="VD: Nguyễn Văn A">
+                </div>
+                <div>
+                    <label class="field-label">Email nhân sự (để nhận nhắc việc)</label>
+                    <input type="email" id="s-email" placeholder="VD: nhanvien@congty.com">
                 </div>
                 <div>
                     <label class="field-label">Chức vụ / Vai trò *</label>
@@ -1031,6 +1039,7 @@
         DANG_THUC_HIEN: { label: 'Đang thực hiện', color: 'var(--cyan)' },
         CHO_KIEM_TRA: { label: 'Chờ kiểm tra', color: 'var(--amber)' },
         CAN_SUA_CHUA: { label: 'Cần sửa chữa', color: 'var(--red)' },
+        CHO_THANH_TOAN: { label: 'Chờ thanh toán/hồ sơ', color: 'var(--cyan)' },
         HOAN_THANH: { label: 'Hoàn thành', color: 'var(--green)' }
     };
 
@@ -1315,7 +1324,7 @@
         `).join('');
 
         // Status ASCII bar chart
-        const statusOrder = ['CHO_DUYET', 'CAN_BO_SUNG', 'DANG_THUC_HIEN', 'CHO_KIEM_TRA', 'CAN_SUA_CHUA', 'HOAN_THANH'];
+        const statusOrder = ['CHO_DUYET', 'CAN_BO_SUNG', 'DANG_THUC_HIEN', 'CHO_KIEM_TRA', 'CAN_SUA_CHUA', 'CHO_THANH_TOAN', 'HOAN_THANH'];
         document.getElementById('chart-status').innerHTML = statusOrder.map(st => {
             const count = state.projects.filter(p => p.status === st).length;
             const pct = total ? Math.round((count / total) * 100) : 0;
@@ -1362,7 +1371,10 @@
             const stf = state.staff.find(s => s.id === state.activeStaffId);
             todoTitle.textContent = `┌─ VIỆC CẦN LÀM [${stf ? stf.id + ' ' + stf.name : 'NHÂN SỰ (chưa chọn)'}]`;
             quickCreate.style.display = 'none';
-            todoProjects = state.activeStaffId ? state.projects.filter(p => p.assignedTo === state.activeStaffId && p.status !== 'HOAN_THANH') : [];
+            todoProjects = state.activeStaffId ? state.projects.filter(p =>
+                p.assignedTo === state.activeStaffId &&
+                ['DANG_THUC_HIEN','CAN_SUA_CHUA','CHO_THANH_TOAN'].includes(p.status)
+            ) : [];
         }
 
         const todoEl = document.getElementById('role-todo-list');
@@ -1454,7 +1466,29 @@
     }
 
     // ==================== DRIVE HELPERS ====================
+    function parseDocsChecklist(docsText, existing = []) {
+        const items = String(docsText || '')
+            .split(',')
+            .map(s => s.trim())
+            .filter(Boolean);
+        const prev = Array.isArray(existing) ? existing : [];
+        return items.map(text => {
+            const found = prev.find(x => String(x?.text || '').trim().toLowerCase() === text.toLowerCase());
+            return { text, done: !!found?.done, doneAt: found?.doneAt || '', doneBy: found?.doneBy || '' };
+        });
+    }
+
     function normalizeProjectData(p) {
+        const docs = String(p?.docs || '');
+        const docChecklist = Array.isArray(p?.docChecklist)
+            ? p.docChecklist.map(x => ({
+                text: String(x?.text || '').trim(),
+                done: !!x?.done,
+                doneAt: String(x?.doneAt || ''),
+                doneBy: String(x?.doneBy || '')
+            })).filter(x => x.text)
+            : parseDocsChecklist(docs, []);
+        const assignedTo = String(p?.assignedTo || '');
         return {
             ...p,
             id: String(p?.id || '').trim(),
@@ -1464,10 +1498,12 @@
             duration: String(p?.duration || ''),
             type: String(p?.type || 'Khác'),
             deadline: String(p?.deadline || ''),
-            docs: String(p?.docs || ''),
+            docs,
+            docChecklist: docChecklist.length ? docChecklist : parseDocsChecklist(docs, []),
             note: String(p?.note || ''),
             status: String(p?.status || 'CHO_DUYET'),
-            assignedTo: String(p?.assignedTo || ''),
+            assignedTo,
+            executorId: String(p?.executorId || assignedTo || ''),
             managerNote: String(p?.managerNote || ''),
             progress: Math.max(0, Math.min(100, Number(p?.progress) || 0)),
             hasBlocker: Boolean(p?.hasBlocker),
@@ -1489,7 +1525,8 @@
             id: String(x?.id || '').trim(),
             name: String(x?.name || '').trim(),
             title: String(x?.title || '').trim(),
-            position: String(x?.position || '')
+            position: String(x?.position || ''),
+            email: String(x?.email || '').trim()
         })).filter(x => x.id && x.name) : base.staff;
         const projects = Array.isArray(s.projects) ? s.projects.map(normalizeProjectData).filter(p => p.id && p.name) : base.projects;
         const activeStaffId = staff.some(x => x.id === s.activeStaffId) ? s.activeStaffId : (staff[0]?.id || '');
@@ -1616,7 +1653,8 @@
                     <span class="c-green"><strong>${esc(s.id)}</strong></span>
                     <span class="c-muted" style="font-size:11px;">${esc(s.roleLabel || s.title)}</span>
                 </div>
-                <div style="font-size:14px; font-weight:700; margin-bottom:8px;">${esc(s.name)}</div>
+                <div style="font-size:14px; font-weight:700; margin-bottom:4px;">${esc(s.name)}</div>
+                <div class="c-muted" style="font-size:11px; margin-bottom:8px;">Email: ${esc(s.email || 'Chưa có')}</div>
                 <div style="font-size:11.5px; display:flex; flex-wrap:wrap; gap:8px;">
                     <span class="c-cyan">Đang làm: ${s.doing}</span>
                     <span class="c-red">Vướng: ${s.blocker}</span>
@@ -1638,6 +1676,7 @@
                 <td class="c-green">${s.done}</td>
                 <td style="white-space:nowrap; display:flex; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="btn-cyan" onclick="showStaffProjects('${esc(s.id)}')">[XEM DA]</button>
+                    ${(!serverMode || canManageStaff()) ? `<button type="button" class="btn-amber" onclick="editStaffEmail('${esc(s.id)}')">[EMAIL]</button>` : ''}
                     ${(!serverMode || canManageStaff()) ? `<button type="button" class="btn-red" onclick="deleteStaff('${esc(s.id)}')">[XÓA]</button>` : ''}
                 </td>
             </tr>
@@ -1766,6 +1805,7 @@
         if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được thêm nhân sự.', 'var(--red)'); return; }
         document.getElementById('s-id').value = '';
         document.getElementById('s-name').value = '';
+        document.getElementById('s-email').value = '';
         document.getElementById('s-role').value = 'NHAN_SU';
         document.getElementById('modal-staff').classList.add('open');
         document.getElementById('s-id').focus();
@@ -1854,6 +1894,7 @@
 
         const p = normalizeProjectData({
             id, name, org, location, duration, type, deadline, docs, note,
+            docChecklist: parseDocsChecklist(docs, []),
             status: 'CHO_DUYET',
             assignedTo: '',
             managerNote: '',
@@ -1876,13 +1917,14 @@
         if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được thêm nhân sự.', 'var(--red)'); return; }
         const id = document.getElementById('s-id').value.trim().toUpperCase();
         const name = document.getElementById('s-name').value.trim();
+        const email = document.getElementById('s-email').value.trim();
         const position = document.getElementById('s-role').value.trim();
         const title = ({ADMIN:'Admin', QUAN_LY:'Quản lý', SALES:'Sales', NHAN_SU:'Nhân viên'})[position] || position;
         if (!id || !name || !position) return;
 
         if (serverMode) {
             try {
-                const res = await apiFetch('/api/staff', { method:'POST', body: JSON.stringify({ id, name, position }) });
+                const res = await apiFetch('/api/staff', { method:'POST', body: JSON.stringify({ id, name, position, email }) });
                 const data = await res.json().catch(()=>({}));
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Không thêm được nhân sự');
                 if (data.state) state = normalizeState(data.state);
@@ -1902,7 +1944,7 @@
             toast(`Mã nhân sự ${id} đã tồn tại!`, 'var(--red)');
             return;
         }
-        state.staff.push({ id, name, title, position });
+        state.staff.push({ id, name, title, position, email });
         addLog('INFO', `[QUẢN LÝ] Thêm nhân sự mới ${id} ${name} (${title}).`);
         if (!state.activeStaffId) state.activeStaffId = id;
         saveState();
@@ -1910,6 +1952,27 @@
         renderHeader();
         renderAll();
         toast(`Đã thêm nhân sự ${id} ${name} (local).`);
+    }
+
+    async function editStaffEmail(id) {
+        const s = state.staff.find(x => x.id === id);
+        if (!s) return;
+        if (serverMode && !canManageStaff()) { toast('Chỉ Admin/Quản lý mới được sửa email.', 'var(--red)'); return; }
+        const email = prompt(`Nhập email cho ${s.id} ${s.name}:`, s.email || '');
+        if (email === null) return;
+        const val = String(email).trim();
+        if (serverMode) {
+            try {
+                const data = await apiFetch('/api/staff/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ email: val }) });
+                if (data.state) state = normalizeState(data.state);
+                renderAll();
+                toast(`Đã cập nhật email cho ${s.id}`);
+            } catch (e) { toast(e.message || 'Lỗi cập nhật email', 'var(--red)'); }
+            return;
+        }
+        s.email = val;
+        saveState(); renderAll();
+        toast(`Đã cập nhật email cho ${s.id} (local)`);
     }
 
     async function deleteStaff(id) {
@@ -1987,21 +2050,43 @@
                                 <button type="button" class="btn-green" onclick="mgrApproveAssign('${esc(p.id)}')">[DUYỆT &amp; GIAO VIỆC]</button>
                                 <button type="button" class="btn-red" onclick="mgrRequestMore('${esc(p.id)}')">[YÊU CẦU SALES BỔ SUNG]</button>
                             </div>
+                            <div class="c-muted" style="font-size:11px;">Sau khi duyệt & giao việc, hệ thống sẽ hỏi mở email nhắc nhận việc (gửi từ email của bạn: dinhnhatson@huaf.edu.vn qua mailto).</div>
                         </div>
                     </div>
                 `;
             } else if (p.status === 'CHO_KIEM_TRA') {
                 actionBlock = `
                     <div class="box" style="border-color:var(--amber);">
-                        <div class="box-header" style="color:var(--amber);">[QUẢN LÝ] KIỂM TRA / PHÊ DUYỆT CUỐI (TIẾN ĐỘ 100%)</div>
+                        <div class="box-header" style="color:var(--amber);">[QUẢN LÝ] KIỂM TRA HỒ SƠ (LẦN DUYỆT)</div>
                         <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
                             <div>
-                                <label class="field-label">Nội dung cần sửa (nếu yêu cầu sửa chữa)</label>
-                                <textarea id="mgr-fix-note" rows="2" placeholder="Nhập nội dung cần nhân sự hoàn thiện lại..."></textarea>
+                                <label class="field-label">Nếu đạt: chọn nhân sự tiếp quản hồ sơ thanh toán</label>
+                                <select id="mgr-payment-staff">
+                                    ${staffOpts}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="field-label">Ghi chú chuyển thanh toán / nội dung cần sửa (nếu không đạt)</label>
+                                <textarea id="mgr-fix-note" rows="2" placeholder="Nếu đạt: ghi chú thanh toán. Nếu không đạt: ghi rõ nội dung cần bổ sung..."></textarea>
                             </div>
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                                <button type="button" class="btn-green" onclick="mgrFinalApprove('${esc(p.id)}')">[PHÊ DUYỆT HOÀN THÀNH]</button>
-                                <button type="button" class="btn-red" onclick="mgrRequestFix('${esc(p.id)}')">[YÊU CẦU SỬA CHỮA]</button>
+                                <button type="button" class="btn-green" onclick="mgrApproveForPayment('${esc(p.id)}')">[ĐẠT - CHUYỂN HỒ SƠ THANH TOÁN]</button>
+                                <button type="button" class="btn-red" onclick="mgrRequestFix('${esc(p.id)}')">[KHÔNG ĐẠT - TRẢ NHÂN VIÊN BỔ SUNG]</button>
+                                <button type="button" class="btn-amber" onclick="openAssignmentMail('${esc(p.id)}')">[GỬI EMAIL NHẮC]</button>
+                            </div>
+                            <div class="c-muted" style="font-size:11px;">Quy trình: đạt -> chuyển nhân sự thanh toán; không đạt -> nhân viên phụ trách bổ sung rồi gửi kiểm tra lại.</div>
+                        </div>
+                    </div>
+                `;
+            } else if (p.status === 'CHO_THANH_TOAN') {
+                actionBlock = `
+                    <div class="box" style="border-color:var(--cyan);">
+                        <div class="box-header" style="color:var(--cyan);">[QUẢN LÝ] THEO DÕI THANH TOÁN / HỒ SƠ</div>
+                        <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
+                            <div class="c-muted" style="font-size:12px;">Dự án đã được duyệt hồ sơ và đang ở bước thanh toán/hồ sơ tiếp quản.</div>
+                            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                <button type="button" class="btn-green" onclick="mgrMarkDone('${esc(p.id)}')">[XÁC NHẬN HOÀN THÀNH DỰ ÁN]</button>
+                                <button type="button" class="btn-amber" onclick="openAssignmentMail('${esc(p.id)}')">[GỬI EMAIL NHẮC NHÂN SỰ THANH TOÁN]</button>
                             </div>
                         </div>
                     </div>
@@ -2018,10 +2103,10 @@
                 `;
             }
         } else if (state.role === 'NHAN_SU') {
-            if (p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA') {
+            if (p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA' || p.status === 'CHO_THANH_TOAN') {
                 actionBlock = `
                     <div class="box" style="border-color:var(--cyan);">
-                        <div class="box-header" style="color:var(--cyan);">[NHÂN SỰ] CẬP NHẬT TIẾN ĐỘ &amp; BÁO VƯỚNG MẮC</div>
+                        <div class="box-header" style="color:var(--cyan);">[NHÂN SỰ] ${p.status === 'CHO_THANH_TOAN' ? 'XỬ LÝ HỒ SƠ THANH TOÁN / HOÀN TẤT' : 'CẬP NHẬT TIẾN ĐỘ &amp; BÁO VƯỚNG MẮC'}</div>
                         <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
                             <div>
                                 <label class="field-label">Tiến độ thực hiện: <span id="prog-label" class="c-green">${asciiBar(p.progress, 12)}</span></label>
@@ -2046,8 +2131,11 @@
                             </div>
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                                 <button type="button" class="btn-cyan" onclick="empSaveProgress('${esc(p.id)}')">[LƯU TIẾN ĐỘ]</button>
-                                <button type="button" id="btn-submit-review" class="btn-green" ${p.progress < 100 ? 'disabled' : ''} onclick="empSubmitReview('${esc(p.id)}')">[GỬI QUẢN LÝ KIỂM TRA]</button>
+                                ${p.status === 'CHO_THANH_TOAN'
+                                  ? `<button type="button" class="btn-green" onclick="empCompletePayment('${esc(p.id)}')">[ĐÃ HOÀN TẤT THANH TOÁN/HỒ SƠ]</button>`
+                                  : `<button type="button" id="btn-submit-review" class="btn-green" ${p.progress < 100 ? 'disabled' : ''} onclick="empSubmitReview('${esc(p.id)}')">[GỬI QUẢN LÝ KIỂM TRA]</button>`}
                             </div>
+                            ${p.status === 'CHO_THANH_TOAN' ? '<div class="c-muted" style="font-size:11px;">Bạn đang là nhân sự tiếp quản hồ sơ thanh toán. Sau khi hoàn tất, bấm nút trên để đóng dự án.</div>' : ''}
                             <hr style="border:none; border-top:1px dashed var(--border); margin:4px 0;">
                             <div>
                                 <label class="field-label">Phản hồi / Báo khó khăn, vướng mắc cho Quản lý</label>
@@ -2108,13 +2196,30 @@
                     <div><span class="c-muted">Hạn nộp (Deadline):</span><br>${esc(p.deadline || '-')}</div>
                     <div class="form-full"><span class="c-muted">Thời gian thực hiện:</span><br>${esc(p.duration || '-')}</div>
                     <div class="form-full"><span class="c-muted">Hồ sơ yêu cầu:</span><br>${esc(p.docs || '-')}</div>
+                    <div class="form-full">
+                        <span class="c-muted">Checklist sản phẩm/hồ sơ cần nộp:</span>
+                        <div style="margin-top:6px; display:flex; flex-direction:column; gap:6px;">
+                            ${(p.docChecklist && p.docChecklist.length) ? p.docChecklist.map((item, idx) => {
+                                const canCheck = state.role === 'NHAN_SU' && p.assignedTo && p.assignedTo === state.activeStaffId && p.status !== 'HOAN_THANH';
+                                return `
+                                  <label style="display:flex; gap:8px; align-items:flex-start; cursor:${canCheck ? 'pointer':'default'};">
+                                    <input type="checkbox" ${item.done ? 'checked' : ''} ${canCheck ? '' : 'disabled'} onchange="toggleDocChecklist('${esc(p.id)}', ${idx}, this.checked)">
+                                    <span style="${item.done ? 'text-decoration:line-through; color:var(--muted);' : ''}">
+                                      ${esc(item.text)}
+                                      ${item.done ? `<span class="c-green" style="font-size:11px;"> (đã nộp${item.doneBy ? ' bởi '+esc(item.doneBy):''}${item.doneAt ? ' lúc '+esc(item.doneAt):''})</span>` : '<span class="c-amber" style="font-size:11px;"> (chưa nộp)</span>'}
+                                    </span>
+                                  </label>`;
+                            }).join('') : '<div class="c-muted">&gt; Chưa có checklist (Sales nhập hồ sơ yêu cầu, cách nhau bởi dấu phẩy).</div>'}
+                        </div>
+                    </div>
                     <div class="form-full"><span class="c-muted">Lưu ý khác:</span><br>${esc(p.note || '-')}</div>
-                    <div><span class="c-muted">Nhân sự thực hiện:</span><br>${staffLabel(p.assignedTo)}</div>
+                    <div><span class="c-muted">Nhân sự thực hiện:</span><br>${staffLabel(p.assignedTo)} ${p.assignedTo ? `<span class="c-muted" style="font-size:11px;">(${esc(state.staff.find(s=>s.id===p.assignedTo)?.email || 'chưa có email')})</span>` : ''}</div>
                     <div><span class="c-muted">Ghi chú giao việc:</span><br>${esc(p.managerNote || '-')}</div>
                     <div class="form-full">
                         <span class="c-muted">Sản phẩm đính kèm (Google Drive):</span>
                         <div style="margin-top:4px;">${renderDriveLinksList(p, false)}</div>
                     </div>
+                    ${p.assignedTo ? `<div class="form-full"><button type="button" class="btn-amber" onclick="openAssignmentMail('${esc(p.id)}')">[MỞ EMAIL NHẮC NHẬN VIỆC]</button> <span class="c-muted" style="font-size:11px;">(mailto, CC dinhnhatson@huaf.edu.vn)</span></div>` : ''}
                 </div>
             </div>
 
@@ -2231,20 +2336,68 @@
         if (btn) btn.disabled = v < 100;
     }
 
+    function buildAssignmentEmailDraft(project, staff) {
+        const managerEmail = 'dinhnhatson@huaf.edu.vn';
+        const subject = `[HAM PM] Nhận việc dự án ${project.id} - ${project.name}`;
+        const lines = [
+            `Chào ${staff.name || staff.id},`,
+            '',
+            `Bạn được giao thực hiện dự án:`,
+            `- Mã dự án: ${project.id}`,
+            `- Tên dự án: ${project.name}`,
+            `- Đơn vị chủ quản: ${project.org || '-'}`,
+            `- Loại dự án: ${project.type || '-'}`,
+            `- Địa điểm: ${project.location || '-'}`,
+            `- Hạn nộp: ${project.deadline || '-'}`,
+            `- Hồ sơ/sản phẩm cần nộp: ${project.docs || '-'}`,
+            project.managerNote ? `- Ghi chú giao việc: ${project.managerNote}` : '',
+            '',
+            'Vui lòng vào hệ thống HAM PM để xác nhận và cập nhật tiến độ/checklist.',
+            '',
+            'Trân trọng,',
+            'Quản lý dự án'
+        ].filter(Boolean);
+        return { managerEmail, subject, body: lines.join('\n') };
+    }
+
+    function openAssignmentMail(projectId) {
+        const p = state.projects.find(x => x.id === projectId);
+        if (!p) return;
+        const s = state.staff.find(x => x.id === p.assignedTo);
+        if (!s) { toast('Chưa có nhân sự được giao.', 'var(--red)'); return; }
+        if (!s.email) { toast(`Nhân sự ${s.id} chưa có email. Bấm [EMAIL] ở tab Nhân sự để cập nhật.`, 'var(--amber)'); return; }
+        const draft = buildAssignmentEmailDraft(p, s);
+        const url = `mailto:${encodeURIComponent(s.email)}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}&cc=${encodeURIComponent(draft.managerEmail)}`;
+        window.location.href = url;
+        addLog('INFO', `[QUẢN LÝ] Mở email nhắc nhận việc cho ${s.id} (${s.email}) - dự án ${p.id}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+    }
+
     function mgrApproveAssign(id) {
         const p = state.projects.find(x => x.id === id);
         if (!p) return;
         const staffId = document.getElementById('mgr-assign-staff').value;
         const note = document.getElementById('mgr-assign-note').value.trim();
+        if (!staffId) { toast('Vui lòng chọn nhân sự để giao việc!', 'var(--red)'); return; }
+        const staff = state.staff.find(s => s.id === staffId);
         p.assignedTo = staffId;
+        p.executorId = staffId;
         p.managerNote = note || p.managerNote;
         p.status = 'DANG_THUC_HIEN';
-        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Duyệt & giao việc cho ${staffId}.` });
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Duyệt & giao việc cho ${staffId}.${note ? ' Ghi chú: ' + note : ''}` });
         addLog('INFO', `[QUẢN LÝ] Duyệt & giao ${p.id} cho ${staffId}.`);
         saveState();
         renderAll();
         openProjectDetail(id);
         toast(`Đã giao ${p.id} cho ${staffId}`);
+        if (staff?.email) {
+            const ok = confirm(`Đã giao việc cho ${staffId}. Mở email nhắc nhận việc tới ${staff.email} (CC dinhnhatson@huaf.edu.vn)?`);
+            if (ok) openAssignmentMail(id);
+        } else {
+            toast(`Nhân sự ${staffId} chưa có email. Vào tab Nhân sự bấm [EMAIL] để bổ sung.`, 'var(--amber)');
+        }
     }
 
     function mgrRequestMore(id) {
@@ -2273,6 +2426,25 @@
         renderAll();
         openProjectDetail(id);
         toast(`Đã gửi lại ${p.id} cho Quản lý duyệt`);
+    }
+
+    function toggleDocChecklist(projectId, idx, checked) {
+        const p = state.projects.find(x => x.id === projectId);
+        if (!p) return;
+        if (state.role !== 'NHAN_SU' || !p.assignedTo || p.assignedTo !== state.activeStaffId) {
+            toast('Chỉ nhân sự được giao mới được tick checklist.', 'var(--red)');
+            renderAll(); openProjectDetail(projectId); return;
+        }
+        p.docChecklist = Array.isArray(p.docChecklist) ? p.docChecklist : parseDocsChecklist(p.docs, []);
+        if (!p.docChecklist[idx]) return;
+        p.docChecklist[idx].done = !!checked;
+        p.docChecklist[idx].doneAt = checked ? nowStamp() : '';
+        p.docChecklist[idx].doneBy = checked ? (state.activeStaffId || 'NHAN_SU') : '';
+        p.audit.push({ time: nowStamp(), by: state.activeStaffId || 'NHAN_SU', action: `${checked ? 'Đánh dấu đã nộp' : 'Bỏ đánh dấu'}: ${p.docChecklist[idx].text}` });
+        addLog('INFO', `[${state.activeStaffId || 'NHAN_SU'}] ${checked ? 'Tick' : 'Untick'} checklist ${p.id}: ${p.docChecklist[idx].text}`);
+        saveState();
+        renderAll();
+        openProjectDetail(projectId);
     }
 
     function empSendBlocker(id) {
@@ -2346,33 +2518,79 @@
         toast(`Đã gửi ${p.id} cho Quản lý kiểm tra!`);
     }
 
-    function mgrFinalApprove(id) {
+    function mgrApproveForPayment(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        const paymentStaffId = document.getElementById('mgr-payment-staff')?.value || '';
+        const note = document.getElementById('mgr-fix-note')?.value.trim() || '';
+        if (!paymentStaffId) { toast('Vui lòng chọn nhân sự tiếp quản hồ sơ thanh toán!', 'var(--red)'); return; }
+        const staff = state.staff.find(s => s.id === paymentStaffId);
+        p.status = 'CHO_THANH_TOAN';
+        p.assignedTo = paymentStaffId;
+        p.progress = 100;
+        p.hasBlocker = false;
+        p.managerNote = note || p.managerNote;
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Duyệt đạt hồ sơ và chuyển cho ${paymentStaffId} tiếp quản thanh toán.${note ? ' Ghi chú: ' + note : ''}` });
+        addLog('OK', `[QUẢN LÝ] ${p.id} đạt kiểm tra -> chuyển ${paymentStaffId} thanh toán.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã chuyển ${p.id} sang bước thanh toán (${paymentStaffId})`);
+        if (staff?.email) {
+            const ok = confirm(`Mở email nhắc ${staff.id} tiếp quản hồ sơ thanh toán (CC dinhnhatson@huaf.edu.vn)?`);
+            if (ok) openAssignmentMail(id);
+        } else {
+            toast(`Nhân sự ${paymentStaffId} chưa có email. Bấm [EMAIL] ở tab Nhân sự để bổ sung.`, 'var(--amber)');
+        }
+    }
+
+    function mgrMarkDone(id) {
         const p = state.projects.find(x => x.id === id);
         if (!p) return;
         p.status = 'HOAN_THANH';
         p.progress = 100;
         p.hasBlocker = false;
-        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: 'Phê duyệt HOÀN THÀNH dự án.' });
-        addLog('OK', `[QUẢN LÝ] Phê duyệt HOÀN THÀNH ${p.id}.`);
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: 'Xác nhận hoàn thành dự án (đã xong thanh toán/hồ sơ).' });
+        addLog('OK', `[QUẢN LÝ] Hoàn thành ${p.id}.`);
         saveState();
         renderAll();
         openProjectDetail(id);
-        toast(`Đã phê duyệt HOÀN THÀNH ${p.id}!`);
+        toast(`Đã hoàn thành ${p.id}!`);
+    }
+
+    function empCompletePayment(id) {
+        const p = state.projects.find(x => x.id === id);
+        if (!p) return;
+        if (state.role !== 'NHAN_SU' || p.assignedTo !== state.activeStaffId) {
+            toast('Chỉ nhân sự được giao mới xác nhận hoàn tất thanh toán.', 'var(--red)');
+            return;
+        }
+        p.status = 'HOAN_THANH';
+        p.progress = 100;
+        p.hasBlocker = false;
+        p.audit.push({ time: nowStamp(), by: state.activeStaffId, action: 'Nhân sự tiếp quản xác nhận đã hoàn tất thanh toán/hồ sơ.' });
+        addLog('OK', `[${state.activeStaffId}] Hoàn tất thanh toán/hồ sơ ${p.id}.`);
+        saveState();
+        renderAll();
+        openProjectDetail(id);
+        toast(`Đã hoàn tất thanh toán/hồ sơ cho ${p.id}!`);
     }
 
     function mgrRequestFix(id) {
         const p = state.projects.find(x => x.id === id);
         if (!p) return;
         const text = document.getElementById('mgr-fix-note').value.trim() || 'Cần kiểm tra và sửa lại hồ sơ.';
+        // Trả về đúng nhân viên phụ trách thực hiện để bổ sung
+        if (p.executorId) p.assignedTo = p.executorId;
         p.status = 'CAN_SUA_CHUA';
-        p.progress = 90;
+        p.progress = Math.min(p.progress || 0, 90);
         p.feedbacks.unshift({ time: nowStamp(), by: 'QUẢN LÝ', type: 'YÊU CẦU SỬA', text, resolved: false });
-        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Yêu cầu sửa chữa: ${text}` });
-        addLog('ERR', `[QUẢN LÝ] Yêu cầu sửa chữa ${p.id}: ${text}`);
+        p.audit.push({ time: nowStamp(), by: 'QUẢN LÝ', action: `Không đạt kiểm tra, yêu cầu bổ sung: ${text}` });
+        addLog('ERR', `[QUẢN LÝ] Yêu cầu bổ sung ${p.id}: ${text}`);
         saveState();
         renderAll();
         openProjectDetail(id);
-        toast(`Đã trả ${p.id} về Cần sửa chữa`, 'var(--red)');
+        toast(`Đã trả ${p.id} cho nhân viên bổ sung`, 'var(--red)');
     }
 
     // ==================== API / SYNC ====================

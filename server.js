@@ -30,7 +30,7 @@ function todayStr() {
 }
 
 const PROJECT_TYPES = ['OCOP', 'Giảm nghèo', 'VietGAP', 'MSVT', 'Chuỗi giá trị', 'Khác'];
-const STATUS = new Set(['CHO_DUYET', 'CAN_BO_SUNG', 'DANG_THUC_HIEN', 'CHO_KIEM_TRA', 'CAN_SUA_CHUA', 'HOAN_THANH']);
+const STATUS = new Set(['CHO_DUYET', 'CAN_BO_SUNG', 'DANG_THUC_HIEN', 'CHO_KIEM_TRA', 'CAN_SUA_CHUA', 'CHO_THANH_TOAN', 'HOAN_THANH']);
 const ROLE_VALUES = ['ADMIN', 'QUAN_LY', 'SALES', 'NHAN_SU'];
 const ROLE_LABELS = { ADMIN: 'Admin', QUAN_LY: 'Quản lý', SALES: 'Sales', NHAN_SU: 'Nhân viên' };
 const DEFAULT_PASSWORD = 'H@m123456';
@@ -46,7 +46,26 @@ function getDefaultData() {
   };
 }
 
+function parseDocsChecklist(docsText, existing = []) {
+  const items = String(docsText || '').split(',').map(s => s.trim()).filter(Boolean);
+  const prev = Array.isArray(existing) ? existing : [];
+  return items.map(text => {
+    const found = prev.find(x => String(x?.text || '').trim().toLowerCase() === text.toLowerCase());
+    return { text, done: !!found?.done, doneAt: String(found?.doneAt || ''), doneBy: String(found?.doneBy || '') };
+  });
+}
+
 function normalizeProjectData(p) {
+  const docs = String(p?.docs || '').trim();
+  const docChecklist = Array.isArray(p?.docChecklist)
+    ? p.docChecklist.map(x => ({
+        text: String(x?.text || '').trim(),
+        done: !!x?.done,
+        doneAt: String(x?.doneAt || ''),
+        doneBy: String(x?.doneBy || '')
+      })).filter(x => x.text)
+    : parseDocsChecklist(docs, []);
+  const assignedTo = String(p?.assignedTo || '').trim();
   return {
     id: String(p?.id || '').trim(),
     name: String(p?.name || '').trim(),
@@ -55,10 +74,12 @@ function normalizeProjectData(p) {
     duration: String(p?.duration || '').trim(),
     type: PROJECT_TYPES.includes(p?.type) ? p.type : 'Khác',
     deadline: String(p?.deadline || '').trim(),
-    docs: String(p?.docs || '').trim(),
+    docs,
+    docChecklist: docChecklist.length ? docChecklist : parseDocsChecklist(docs, []),
     note: String(p?.note || '').trim(),
     status: STATUS.has(p?.status) ? p.status : 'CHO_DUYET',
-    assignedTo: String(p?.assignedTo || '').trim(),
+    assignedTo,
+    executorId: String(p?.executorId || assignedTo || '').trim(),
     managerNote: String(p?.managerNote || '').trim(),
     progress: Math.max(0, Math.min(100, Number(p?.progress) || 0)),
     hasBlocker: Boolean(p?.hasBlocker),
@@ -80,6 +101,7 @@ function normalizeState(raw) {
   const staff = Array.isArray(s.staff) ? s.staff.map((x) => ({
     id: String(x?.id || '').trim().toUpperCase(),
     name: String(x?.name || '').trim(),
+    email: String(x?.email || '').trim().toLowerCase(),
     position: ROLE_VALUES.includes(x?.position) ? x.position : mapTitleToRole(x?.title),
     title: ROLE_LABELS[ROLE_VALUES.includes(x?.position) ? x.position : mapTitleToRole(x?.title)] || String(x?.title || '').trim()
   })).filter((x) => x.id && x.name) : [];
@@ -477,15 +499,37 @@ function handleApi(req, res, url) {
       const state = readState();
       const id = safeText(body.id, 40).toUpperCase();
       const name = safeText(body.name, 120);
+      const email = safeText(body.email, 160).toLowerCase();
       const position = ROLE_VALUES.includes(body.position) ? body.position : 'NHAN_SU';
       if (!id || !name) return json(res, 400, { ok: false, error: 'Thiếu mã/tên nhân sự' });
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res, 400, { ok:false, error: 'Email không hợp lệ' });
       if (state.staff.some((s) => s.id === id)) return json(res, 409, { ok: false, error: `Mã nhân sự ${id} đã tồn tại` });
-      state.staff.push({ id, name, position, title: ROLE_LABELS[position] });
-      addLog(state, 'INFO', `[${auth.username}] Thêm nhân sự mới ${id} ${name} (${ROLE_LABELS[position]}).`);
+      state.staff.push({ id, name, email, position, title: ROLE_LABELS[position] });
+      addLog(state, 'INFO', `[${auth.username}] Thêm nhân sự mới ${id} ${name} (${ROLE_LABELS[position]})${email ? ` <${email}>` : ''}.`);
       const saved = writeState(state);
       syncUsersWithStaff(saved); // auto-create login
-      return json(res, 201, { ok: true, staff: { id, name, position, title: ROLE_LABELS[position] }, state: saved, defaultPassword: DEFAULT_PASSWORD });
+      return json(res, 201, { ok: true, staff: { id, name, email, position, title: ROLE_LABELS[position] }, state: saved, defaultPassword: DEFAULT_PASSWORD });
     }).catch((err) => json(res, 400, { ok: false, error: err.message || 'Invalid request' }));
+  }
+
+  if (req.method === 'PUT' && url.pathname.startsWith('/api/staff/')) {
+    if (!(hasRole(auth,'ADMIN') || hasRole(auth,'QUAN_LY'))) return json(res,403,{ok:false,error:'Không có quyền sửa nhân sự'});
+    const id = decodeURIComponent(url.pathname.slice('/api/staff/'.length)).trim().toUpperCase();
+    return readBody(req).then((body) => {
+      const state = readState();
+      const staff = state.staff.find(s => s.id === id);
+      if (!staff) return json(res, 404, { ok:false, error:'Không tìm thấy nhân sự' });
+      if (body.name != null) staff.name = safeText(body.name, 120) || staff.name;
+      if (body.position && ROLE_VALUES.includes(body.position)) { staff.position = body.position; staff.title = ROLE_LABELS[body.position]; }
+      if (body.email != null) {
+        const email = safeText(body.email, 160).toLowerCase();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res, 400, { ok:false, error:'Email không hợp lệ' });
+        staff.email = email;
+      }
+      addLog(state, 'INFO', `[${auth.username}] Cập nhật nhân sự ${id}${staff.email ? ` (email: ${staff.email})` : ''}.`);
+      const saved = writeState(state);
+      return json(res, 200, { ok:true, staff, state: saved });
+    }).catch((err) => json(res, 400, { ok:false, error: err.message || 'Invalid request' }));
   }
 
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/staff/')) {
