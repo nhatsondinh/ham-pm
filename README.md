@@ -182,6 +182,12 @@ Ví dụ: `http://192.168.1.10:3000`
 - Vì dữ liệu nằm trên server, mọi người dùng chung sẽ thấy cùng dữ liệu.
 - Nên sao lưu định kỳ bằng nút **[XUẤT JSON]** hoặc copy cả thư mục `data/`.
 
+## Ghi chú phiên bản 3.0
+- Thêm nút **[XÓA DỮ LIỆU]** chỉ hiển thị cho tài khoản **Admin** (khi dùng chế độ server).
+- Thêm phân loại dự án 2 cấp: **Nhóm dịch vụ chính** + **Loại dự án con**.
+- Một dự án hoàn thành có thể tính cho **2 người**: **người thực hiện (kỹ thuật)** và **người thực hiện hồ sơ thanh toán**.
+- Bảng Nhân sự hiển thị cột **Xong (Thực hiện / Thanh toán)**.
+
 ## 5. Hướng dẫn sử dụng
 
 ### 5.0. Đăng nhập & phân quyền (mới)

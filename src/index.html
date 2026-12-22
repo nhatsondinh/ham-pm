@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>C:\HAM_PM> HAM_PM.EXE - Quản lý dự án v2.0</title>
+    <title>C:\HAM_PM> HAM_PM.EXE - Quản lý dự án v3.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -715,13 +715,11 @@
                             <option value="HOAN_THANH">Hoàn thành</option>
                         </select>
                         <select id="filter-type" onchange="renderProjectsTable()">
-                            <option value="">Tất cả loại dự án</option>
-                            <option value="OCOP">OCOP</option>
-                            <option value="Giảm nghèo">Giảm nghèo</option>
-                            <option value="VietGAP">VietGAP</option>
-                            <option value="MSVT">MSVT</option>
-                            <option value="Chuỗi giá trị">Chuỗi giá trị</option>
-                            <option value="Khác">Khác</option>
+                            <option value="">Tất cả nhóm dịch vụ</option>
+                            <option value="Cảnh quan">Cảnh quan</option>
+                            <option value="Chất lượng sản phẩm">Chất lượng sản phẩm</option>
+                            <option value="Hệ thống quản lý">Hệ thống quản lý</option>
+                            <option value="Dịch vụ khác">Dịch vụ khác</option>
                         </select>
                         <select id="filter-staff" onchange="renderProjectsTable()">
                             <option value="">Tất cả nhân sự</option>
@@ -776,7 +774,7 @@
                                     <th>Đang làm</th>
                                     <th>Vướng mắc</th>
                                     <th>Chờ kiểm tra</th>
-                                    <th>Hoàn thành</th>
+                                    <th>Xong (Thực hiện / Thanh toán)</th>
                                     <th>Thao tác</th>
                                 </tr>
                             </thead>
@@ -921,15 +919,17 @@
                     <input type="text" id="f-org" required placeholder="VD: HTX Nông nghiệp sạch...">
                 </div>
                 <div>
-                    <label class="field-label">Loại dự án *</label>
-                    <select id="f-type" required>
-                        <option value="OCOP">OCOP</option>
-                        <option value="Giảm nghèo">Giảm nghèo</option>
-                        <option value="VietGAP">VietGAP</option>
-                        <option value="MSVT">MSVT</option>
-                        <option value="Chuỗi giá trị">Chuỗi giá trị</option>
-                        <option value="Khác">Khác</option>
+                    <label class="field-label">Nhóm dịch vụ (loại chính) *</label>
+                    <select id="f-type-main" required onchange="syncProjectSubtypes()">
+                        <option value="Cảnh quan">Cảnh quan</option>
+                        <option value="Chất lượng sản phẩm">Chất lượng sản phẩm</option>
+                        <option value="Hệ thống quản lý">Hệ thống quản lý</option>
+                        <option value="Dịch vụ khác">Dịch vụ khác</option>
                     </select>
+                </div>
+                <div>
+                    <label class="field-label">Loại dự án con *</label>
+                    <select id="f-type" required></select>
                 </div>
                 <div>
                     <label class="field-label">Địa điểm thực hiện</label>
@@ -1068,7 +1068,43 @@
         HOAN_THANH: { label: 'Hoàn thành', color: 'var(--green)' }
     };
 
-    const PROJECT_TYPES = ['OCOP', 'Giảm nghèo', 'VietGAP', 'MSVT', 'Chuỗi giá trị', 'Khác'];
+    const PROJECT_CATEGORIES = {
+        'Cảnh quan': ['Tư vấn thiết kế sân vườn','Chăm sóc, bảo dưỡng cây xanh','Cung cấp cây giống','Khác'],
+        'Chất lượng sản phẩm': ['Công bố chất lượng sản phẩm','Hợp chuẩn hợp quy','Mã số vùng trồng (MSVT)','Truy xuất nguồn gốc','Khác'],
+        'Hệ thống quản lý': ['VietGAP','GlobalGAP','HACCP','ISO 9001:2015','ISO 22000:2018','ISO 14001:2015','Khác'],
+        'Dịch vụ khác': ['Tư vấn phát triển Nông Lâm Ngư nghiệp','OCOP','Giảm nghèo bền vững','Chuỗi giá trị','Đào tạo','Nhiệm vụ khoa học - công nghệ','Truyền thông','Khác']
+    };
+    const PROJECT_TYPES = Object.keys(PROJECT_CATEGORIES);
+
+    function inferProjectMain(type, typeMain) {
+        if (typeMain && PROJECT_CATEGORIES[typeMain]) return typeMain;
+        if (type === 'Khác' && !typeMain) return 'Dịch vụ khác';
+        for (const [main, subs] of Object.entries(PROJECT_CATEGORIES)) {
+            if (subs.includes(type) && type !== 'Khác') return main;
+        }
+        // legacy mapping
+        const legacy = {
+            'OCOP':'Dịch vụ khác','Giảm nghèo':'Dịch vụ khác','Giảm nghèo bền vững':'Dịch vụ khác','VietGAP':'Hệ thống quản lý',
+            'MSVT':'Chất lượng sản phẩm','Mã số vùng trồng (MSVT)':'Chất lượng sản phẩm','Chuỗi giá trị':'Dịch vụ khác',
+            'Khác':'Dịch vụ khác'
+        };
+        return legacy[type] || 'Dịch vụ khác';
+    }
+    function normalizeProjectType(type, typeMain) {
+        const main = inferProjectMain(type, typeMain);
+        const subs = PROJECT_CATEGORIES[main] || [];
+        const t = String(type || '').trim();
+        if (subs.includes(t)) return { typeMain: main, type: t };
+        // legacy aliases
+        const alias = { 'Giảm nghèo':'Giảm nghèo bền vững', 'MSVT':'Mã số vùng trồng (MSVT)' };
+        if (alias[t] && subs.includes(alias[t])) return { typeMain: main, type: alias[t] };
+        return { typeMain: main, type: subs.includes(t) ? t : (t || subs[subs.length-1] || 'Khác') };
+    }
+    function projectTypeLabel(p) {
+        const main = p.typeMain || inferProjectMain(p.type, p.typeMain);
+        const sub = p.type || 'Khác';
+        return `${main} / ${sub}`;
+    }
 
     function getDefaultData() {
         const now = new Date();
@@ -1120,7 +1156,7 @@
             btnLogin.style.display = serverMode ? 'inline-block' : 'none';
             btnLogout.style.display = 'none';
         }
-        if (resetBtn) resetBtn.style.display = (!serverMode || isAdmin()) ? 'inline-block' : 'none';
+        if (resetBtn) resetBtn.style.display = (serverMode && isAdmin()) ? 'inline-block' : 'none';
         const addStaffBtn = document.getElementById('btn-add-staff');
         if (addStaffBtn) addStaffBtn.style.display = (!serverMode || canManageStaff()) ? 'inline-block' : 'none';
         const adminBox = document.getElementById('admin-users-box');
@@ -1365,8 +1401,9 @@
         }).join('');
 
         // Type ASCII bar chart
+                // Type ASCII bar chart (by main category)
         document.getElementById('chart-type').innerHTML = PROJECT_TYPES.map(t => {
-            const count = state.projects.filter(p => p.type === t).length;
+            const count = state.projects.filter(p => (p.typeMain || inferProjectMain(p.type, p.typeMain)) === t).length;
             const pct = total ? Math.round((count / total) * 100) : 0;
             const filled = total ? Math.round((count / total) * 16) : 0;
             const bar = '█'.repeat(filled) + '░'.repeat(16 - filled);
@@ -1445,12 +1482,13 @@
         const onlyBlocker = document.getElementById('filter-blocker').checked;
 
         const list = state.projects.filter(p => {
+            const main = p.typeMain || inferProjectMain(p.type, p.typeMain);
             if (st && p.status !== st) return false;
-            if (tp && p.type !== tp) return false;
+            if (tp && main !== tp) return false;
             if (sf && p.assignedTo !== sf) return false;
             if (onlyBlocker && !p.hasBlocker) return false;
             if (q) {
-                const hay = `${p.id} ${p.name} ${p.org} ${p.location} ${p.type}`.toLowerCase();
+                const hay = `${p.id} ${p.name} ${p.org} ${p.location} ${main} ${p.type}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -1478,7 +1516,7 @@
                         ${p.hasBlocker ? '<div class="c-red" style="font-size:11px;">[!] Đang có vướng mắc</div>' : ''}
                     </td>
                     <td>${esc(p.org)}</td>
-                    <td class="c-cyan">${esc(p.type)}</td>
+                    <td class="c-cyan">${esc(projectTypeLabel(p))}</td>
                     <td style="white-space:nowrap;">${staffLabel(p.assignedTo)}</td>
                     <td style="white-space:nowrap;" class="${overdue ? 'c-red' : ''}">${esc(p.deadline || '-')} ${overdue ? '[QUÁ HẠN]' : ''}</td>
                     <td style="white-space:nowrap; font-size:11.5px;" class="${p.progress === 100 ? 'c-green' : 'c-cyan'}">${asciiBar(p.progress, 8)}</td>
@@ -1514,6 +1552,8 @@
             })).filter(x => x.text)
             : parseDocsChecklist(docs, []);
         const assignedTo = String(p?.assignedTo || '');
+        const typeNorm = normalizeProjectType(p?.type, p?.typeMain);
+        const executorId = String(p?.executorId || assignedTo || '');
         return {
             ...p,
             id: String(p?.id || '').trim(),
@@ -1521,14 +1561,16 @@
             org: String(p?.org || ''),
             location: String(p?.location || ''),
             duration: String(p?.duration || ''),
-            type: String(p?.type || 'Khác'),
+            typeMain: typeNorm.typeMain,
+            type: typeNorm.type,
             deadline: String(p?.deadline || ''),
             docs,
             docChecklist: docChecklist.length ? docChecklist : parseDocsChecklist(docs, []),
             note: String(p?.note || ''),
             status: String(p?.status || 'CHO_DUYET'),
             assignedTo,
-            executorId: String(p?.executorId || assignedTo || ''),
+            executorId,
+            paymentAssigneeId: String(p?.paymentAssigneeId || ((String(p?.status||'') === 'CHO_THANH_TOAN' || (String(p?.status||'') === 'HOAN_THANH' && assignedTo && assignedTo !== executorId)) ? assignedTo : '') || ''),
             managerNote: String(p?.managerNote || ''),
             progress: Math.max(0, Math.min(100, Number(p?.progress) || 0)),
             hasBlocker: Boolean(p?.hasBlocker),
@@ -1659,16 +1701,21 @@
         if (!cardsEl || !tbody) return;
 
         const stats = state.staff.map(s => {
-            const mine = state.projects.filter(p => p.assignedTo === s.id);
+            const mine = state.projects.filter(p => p.assignedTo === s.id || p.executorId === s.id || p.paymentAssigneeId === s.id);
             const roleLabel = ({ADMIN:'Admin', QUAN_LY:'Quản lý', SALES:'Sales', NHAN_SU:'Nhân viên'})[s.position] || s.title || 'Nhân viên';
+            const doneExec = state.projects.filter(p => p.executorId === s.id && p.status === 'HOAN_THANH').length;
+            const donePay = state.projects.filter(p => p.paymentAssigneeId === s.id && p.status === 'HOAN_THANH').length;
+            const doneTotal = state.projects.filter(p => p.status === 'HOAN_THANH' && (p.executorId === s.id || p.paymentAssigneeId === s.id)).length;
             return {
                 ...s,
                 roleLabel,
                 total: mine.length,
-                doing: mine.filter(p => p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA').length,
-                blocker: mine.filter(p => p.hasBlocker).length,
-                review: mine.filter(p => p.status === 'CHO_KIEM_TRA').length,
-                done: mine.filter(p => p.status === 'HOAN_THANH').length
+                doing: mine.filter(p => (p.assignedTo === s.id) && (p.status === 'DANG_THUC_HIEN' || p.status === 'CAN_SUA_CHUA' || p.status === 'CHO_THANH_TOAN')).length,
+                blocker: mine.filter(p => p.hasBlocker && (p.assignedTo === s.id || p.executorId === s.id || p.paymentAssigneeId === s.id)).length,
+                review: state.projects.filter(p => p.status === 'CHO_KIEM_TRA' && (p.executorId === s.id || p.assignedTo === s.id)).length,
+                done: doneTotal,
+                doneExec,
+                donePay
             };
         });
 
@@ -1684,7 +1731,7 @@
                     <span class="c-cyan">Đang làm: ${s.doing}</span>
                     <span class="c-red">Vướng: ${s.blocker}</span>
                     <span class="c-amber">Chờ KT: ${s.review}</span>
-                    <span class="c-green">Xong: ${s.done}</span>
+                    <span class="c-green">Xong: ${s.done} <span class="c-muted">(TH:${s.doneExec} / TT:${s.donePay})</span></span>
                 </div>
             </div>
         `).join('') : '<div class="c-muted">&gt; Chưa có nhân sự. Bấm [+ THÊM NHÂN SỰ] để tạo.</div>';
@@ -1698,7 +1745,7 @@
                 <td class="c-cyan">${s.doing}</td>
                 <td class="${s.blocker ? 'c-red' : 'c-muted'}">${s.blocker}</td>
                 <td class="${s.review ? 'c-amber' : 'c-muted'}">${s.review}</td>
-                <td class="c-green">${s.done}</td>
+                <td class="c-green">${s.done} <span class="c-muted" style="font-size:11px;">(TH:${s.doneExec} / TT:${s.donePay})</span></td>
                 <td style="white-space:nowrap; display:flex; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="btn-cyan" onclick="showStaffProjects('${esc(s.id)}')">[XEM DA]</button>
                     ${(!serverMode || canManageStaff()) ? `<button type="button" class="btn-amber" onclick="editStaffEmail('${esc(s.id)}')">[EMAIL]</button>` : ''}
@@ -1715,18 +1762,24 @@
         const body = document.getElementById('staff-detail-body');
         if (!s || !box || !title || !body) return;
 
-        const mine = state.projects.filter(p => p.assignedTo === staffId);
+        const mine = state.projects.filter(p => p.assignedTo === staffId || p.executorId === staffId || p.paymentAssigneeId === staffId);
         title.textContent = `┌─ DỰ ÁN CỦA ${s.id} ${s.name}`;
         body.innerHTML = mine.length
-            ? mine.map(p => `
+            ? mine.map(p => {
+                const roles = [];
+                if (p.executorId === staffId) roles.push('Thực hiện');
+                if (p.paymentAssigneeId === staffId) roles.push('Thanh toán');
+                if (p.assignedTo === staffId && !roles.length) roles.push('Phụ trách');
+                return `
                 <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:7px 0; border-bottom:1px dashed #222;">
                     <div>
                         <span class="c-green">${esc(p.id)}</span> <strong>${esc(p.name)}</strong>
                         <div class="c-muted" style="font-size:11.5px;">${statusBadge(p.status)} | ${asciiBar(p.progress, 8)} | Hạn: ${esc(p.deadline || '-')}</div>
+                        <div class="c-cyan" style="font-size:11px;">Vai trò: ${esc(roles.join(' + ') || 'Liên quan')}</div>
                     </div>
                     <button type="button" class="btn-cyan" onclick="openProjectDetail('${esc(p.id)}')">[XEM / XỬ LÝ]</button>
-                </div>
-            `).join('')
+                </div>`;
+            }).join('')
             : '<div class="c-muted">&gt; Nhân sự này chưa được giao dự án nào.</div>';
         box.style.display = 'block';
     }
@@ -1821,9 +1874,23 @@
     }
 
     // ==================== MODALS & WORKFLOW ====================
+    function syncProjectSubtypes(preferred) {
+        const mainSel = document.getElementById('f-type-main');
+        const subSel = document.getElementById('f-type');
+        if (!mainSel || !subSel) return;
+        const main = mainSel.value || 'Dịch vụ khác';
+        const subs = PROJECT_CATEGORIES[main] || ['Khác'];
+        subSel.innerHTML = subs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        if (preferred && subs.includes(preferred)) subSel.value = preferred;
+    }
+
     function openCreateModal() {
         document.getElementById('form-create').reset();
+        const mainSel = document.getElementById('f-type-main');
+        if (mainSel) mainSel.value = 'Cảnh quan';
+        syncProjectSubtypes();
         document.getElementById('modal-create').classList.add('open');
+        document.getElementById('f-name').focus();
     }
 
     function openAddStaffModal() {
@@ -1841,10 +1908,17 @@
     }
 
     const TYPE_ABBR = {
+        'Cảnh quan':'CQ',
+        'Chất lượng sản phẩm':'CLSP',
+        'Hệ thống quản lý':'HTQL',
+        'Dịch vụ khác':'DVK',
+        // legacy/subtype fallbacks
         'OCOP': 'OCOP',
         'Giảm nghèo': 'GNG',
+        'Giảm nghèo bền vững':'GNG',
         'VietGAP': 'VGAP',
         'MSVT': 'MSVT',
+        'Mã số vùng trồng (MSVT)': 'MSVT',
         'Chuỗi giá trị': 'CGT',
         'Khác': 'KHAC'
     };
@@ -1909,16 +1983,17 @@
         if (serverMode && !canCreateProject()) { toast('Bạn không có quyền tạo dự án.', 'var(--red)'); return; }
         const name = document.getElementById('f-name').value.trim();
         const org = document.getElementById('f-org').value.trim();
+        const typeMain = document.getElementById('f-type-main').value;
         const type = document.getElementById('f-type').value;
         const location = document.getElementById('f-location').value.trim();
         const deadline = document.getElementById('f-deadline').value;
         const duration = document.getElementById('f-duration').value.trim();
         const docs = document.getElementById('f-docs').value.trim();
         const note = document.getElementById('f-note').value.trim();
-        const id = makeProjectId(type, location || org);
+        const id = makeProjectId(typeMain, location || org);
 
         const p = normalizeProjectData({
-            id, name, org, location, duration, type, deadline, docs, note,
+            id, name, org, location, duration, type, typeMain, deadline, docs, note,
             docChecklist: parseDocsChecklist(docs, []),
             status: 'CHO_DUYET',
             assignedTo: '',
@@ -1927,7 +2002,7 @@
             hasBlocker: false,
             driveLinks: [],
             feedbacks: [],
-            audit: [{ time: nowStamp(), by: (currentUser?.username || 'SALES').toUpperCase(), action: 'Tạo dự án mới và gửi Quản lý duyệt.' }]
+            audit: [{ time: nowStamp(), by: (currentUser?.username || 'SALES').toUpperCase(), action: `Tạo dự án mới (${typeMain} / ${type}) và gửi Quản lý duyệt.` }]
         });
         state.projects.unshift(p);
         addLog('WARN', `[${(currentUser?.username||'SALES').toUpperCase()}] Tạo & gửi duyệt dự án ${id}: ${name}.`);
@@ -2094,8 +2169,7 @@
                 `;
             } else if (p.status === 'CHO_KIEM_TRA') {
                 const paymentOpts = state.staff
-                    .filter(s => s.id !== (p.executorId || p.assignedTo))
-                    .map(s => `<option value="${esc(s.id)}" ${p.assignedTo === s.id ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)} (${esc(s.title || '')})</option>`)
+                    .map(s => `<option value="${esc(s.id)}">${esc(s.id)} ${esc(s.name)} (${esc(s.title || '')})</option>`)
                     .join('');
                 actionBlock = `
                     <div class="box" style="border-color:var(--amber);">
@@ -2103,10 +2177,10 @@
                         <div class="box-body" style="display:flex; flex-direction:column; gap:10px;">
                             <div class="c-muted" style="font-size:11.5px;">Nhân sự thực hiện hiện tại: <span class="c-cyan">${esc(p.executorId || p.assignedTo || '-')}</span></div>
                             <div>
-                                <label class="field-label">Nếu đạt: chọn nhân sự tiếp quản hồ sơ thanh toán (khác người thực hiện)</label>
+                                <label class="field-label">Nếu đạt: chọn nhân sự tiếp quản hồ sơ thanh toán</label>
                                 <select id="mgr-payment-staff">
                                     <option value="">-- Chọn nhân sự thanh toán --</option>
-                                    ${paymentOpts || staffOpts}
+                                    ${paymentOpts}
                                 </select>
                             </div>
                             <div>
@@ -2235,7 +2309,8 @@
                 <div class="box-header">1. THÔNG TIN DỰ ÁN (SALES)</div>
                 <div class="box-body form-grid" style="font-size:12px;">
                     <div><span class="c-muted">Đơn vị chủ quản:</span><br><strong>${esc(p.org)}</strong></div>
-                    <div><span class="c-muted">Loại dự án:</span><br><span class="c-cyan">${esc(p.type)}</span></div>
+                    <div><span class="c-muted">Nhóm dịch vụ:</span><br><span class="c-cyan">${esc(p.typeMain || inferProjectMain(p.type, p.typeMain))}</span></div>
+                    <div><span class="c-muted">Loại dự án con:</span><br><span class="c-cyan">${esc(p.type)}</span></div>
                     <div><span class="c-muted">Địa điểm thực hiện:</span><br>${esc(p.location || '-')}</div>
                     <div><span class="c-muted">Hạn nộp (Deadline):</span><br>${esc(p.deadline || '-')}</div>
                     <div class="form-full"><span class="c-muted">Thời gian thực hiện:</span><br>${esc(p.duration || '-')}</div>
@@ -2257,7 +2332,9 @@
                         </div>
                     </div>
                     <div class="form-full"><span class="c-muted">Lưu ý khác:</span><br>${esc(p.note || '-')}</div>
-                    <div><span class="c-muted">Nhân sự thực hiện:</span><br>${staffLabel(p.assignedTo)} ${p.assignedTo ? `<span class="c-muted" style="font-size:11px;">(${esc(state.staff.find(s=>s.id===p.assignedTo)?.email || 'chưa có email')})</span>` : ''}</div>
+                    <div><span class="c-muted">Nhân sự thực hiện (kỹ thuật):</span><br>${staffLabel(p.executorId || p.assignedTo)} ${ (p.executorId || p.assignedTo) ? `<span class="c-muted" style="font-size:11px;">(${esc(state.staff.find(s=>s.id===(p.executorId || p.assignedTo))?.email || 'chưa có email')})</span>` : ''}</div>
+                    <div><span class="c-muted">Nhân sự hồ sơ thanh toán:</span><br>${staffLabel(p.paymentAssigneeId)} ${p.paymentAssigneeId ? `<span class="c-muted" style="font-size:11px;">(${esc(state.staff.find(s=>s.id===p.paymentAssigneeId)?.email || 'chưa có email')})</span>` : ''}</div>
+                    <div><span class="c-muted">Nhân sự đang phụ trách hiện tại:</span><br>${staffLabel(p.assignedTo)} ${p.assignedTo ? `<span class="c-muted" style="font-size:11px;">(${esc(state.staff.find(s=>s.id===p.assignedTo)?.email || 'chưa có email')})</span>` : ''}</div>
                     <div><span class="c-muted">Ghi chú giao việc:</span><br>${esc(p.managerNote || '-')}</div>
                     <div class="form-full">
                         <span class="c-muted">Sản phẩm đính kèm (Google Drive):</span>
@@ -2569,10 +2646,11 @@
         const paymentStaffId = document.getElementById('mgr-payment-staff')?.value || '';
         const note = document.getElementById('mgr-fix-note')?.value.trim() || '';
         if (!paymentStaffId) { toast('Vui lòng chọn nhân sự tiếp quản hồ sơ thanh toán!', 'var(--red)'); return; }
-        if (paymentStaffId === (p.executorId || p.assignedTo)) { toast('Nhân sự thanh toán phải khác nhân sự thực hiện.', 'var(--red)'); return; }
         const staff = state.staff.find(s => s.id === paymentStaffId);
         p.status = 'CHO_THANH_TOAN';
         p.assignedTo = paymentStaffId;
+        p.paymentAssigneeId = paymentStaffId;
+        if (!p.executorId) p.executorId = paymentStaffId;
         p.progress = 100;
         p.hasBlocker = false;
         p.managerNote = note || p.managerNote;

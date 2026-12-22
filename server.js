@@ -29,8 +29,37 @@ function todayStr() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-const PROJECT_TYPES = ['OCOP', 'Giảm nghèo', 'VietGAP', 'MSVT', 'Chuỗi giá trị', 'Khác'];
+const PROJECT_CATEGORIES = {
+  'Cảnh quan': ['Tư vấn thiết kế sân vườn','Chăm sóc, bảo dưỡng cây xanh','Cung cấp cây giống','Khác'],
+  'Chất lượng sản phẩm': ['Công bố chất lượng sản phẩm','Hợp chuẩn hợp quy','Mã số vùng trồng (MSVT)','Truy xuất nguồn gốc','Khác'],
+  'Hệ thống quản lý': ['VietGAP','GlobalGAP','HACCP','ISO 9001:2015','ISO 22000:2018','ISO 14001:2015','Khác'],
+  'Dịch vụ khác': ['Tư vấn phát triển Nông Lâm Ngư nghiệp','OCOP','Giảm nghèo bền vững','Chuỗi giá trị','Đào tạo','Nhiệm vụ khoa học - công nghệ','Truyền thông','Khác']
+};
+const PROJECT_TYPES = ['OCOP', 'Giảm nghèo', 'VietGAP', 'MSVT', 'Chuỗi giá trị', 'Khác']; // legacy
 const STATUS = new Set(['CHO_DUYET', 'CAN_BO_SUNG', 'DANG_THUC_HIEN', 'CHO_KIEM_TRA', 'CAN_SUA_CHUA', 'CHO_THANH_TOAN', 'HOAN_THANH']);
+
+function inferProjectMain(type, typeMain) {
+  if (typeMain && PROJECT_CATEGORIES[typeMain]) return typeMain;
+  if (type === 'Khác' && !typeMain) return 'Dịch vụ khác';
+  for (const [main, subs] of Object.entries(PROJECT_CATEGORIES)) {
+    if (subs.includes(type) && type !== 'Khác') return main;
+  }
+  const legacy = {
+    'OCOP':'Dịch vụ khác','Giảm nghèo':'Dịch vụ khác','Giảm nghèo bền vững':'Dịch vụ khác','VietGAP':'Hệ thống quản lý',
+    'MSVT':'Chất lượng sản phẩm','Mã số vùng trồng (MSVT)':'Chất lượng sản phẩm','Chuỗi giá trị':'Dịch vụ khác',
+    'Khác':'Dịch vụ khác'
+  };
+  return legacy[type] || 'Dịch vụ khác';
+}
+function normalizeProjectType(type, typeMain) {
+  const main = inferProjectMain(type, typeMain);
+  const subs = PROJECT_CATEGORIES[main] || ['Khác'];
+  const t = String(type || '').trim();
+  if (subs.includes(t)) return { typeMain: main, type: t };
+  const alias = { 'Giảm nghèo':'Giảm nghèo bền vững', 'MSVT':'Mã số vùng trồng (MSVT)' };
+  if (alias[t] && subs.includes(alias[t])) return { typeMain: main, type: alias[t] };
+  return { typeMain: main, type: t || subs[subs.length-1] || 'Khác' };
+}
 const ROLE_VALUES = ['ADMIN', 'QUAN_LY', 'SALES', 'NHAN_SU'];
 const ROLE_LABELS = { ADMIN: 'Admin', QUAN_LY: 'Quản lý', SALES: 'Sales', NHAN_SU: 'Nhân viên' };
 const DEFAULT_PASSWORD = 'H@m123456';
@@ -66,20 +95,26 @@ function normalizeProjectData(p) {
       })).filter(x => x.text)
     : parseDocsChecklist(docs, []);
   const assignedTo = String(p?.assignedTo || '').trim();
+  const typeNorm = normalizeProjectType(p?.type, p?.typeMain);
+  const executorId = String(p?.executorId || assignedTo || '').trim();
+  const status = STATUS.has(p?.status) ? p.status : 'CHO_DUYET';
+  const inferredPayment = (status === 'CHO_THANH_TOAN' || (status === 'HOAN_THANH' && assignedTo && assignedTo !== executorId)) ? assignedTo : '';
   return {
     id: String(p?.id || '').trim(),
     name: String(p?.name || '').trim(),
     org: String(p?.org || '').trim(),
     location: String(p?.location || '').trim(),
     duration: String(p?.duration || '').trim(),
-    type: PROJECT_TYPES.includes(p?.type) ? p.type : 'Khác',
+    typeMain: typeNorm.typeMain,
+    type: typeNorm.type,
     deadline: String(p?.deadline || '').trim(),
     docs,
     docChecklist: docChecklist.length ? docChecklist : parseDocsChecklist(docs, []),
     note: String(p?.note || '').trim(),
-    status: STATUS.has(p?.status) ? p.status : 'CHO_DUYET',
+    status,
     assignedTo,
-    executorId: String(p?.executorId || assignedTo || '').trim(),
+    executorId,
+    paymentAssigneeId: String(p?.paymentAssigneeId || inferredPayment || '').trim(),
     managerNote: String(p?.managerNote || '').trim(),
     progress: Math.max(0, Math.min(100, Number(p?.progress) || 0)),
     hasBlocker: Boolean(p?.hasBlocker),
@@ -289,7 +324,10 @@ async function readBody(req, limit = 2 * 1024 * 1024) {
 }
 function safeText(v, max = 5000) { return String(v ?? '').trim().slice(0, max); }
 
-const TYPE_ABBR = { 'OCOP':'OCOP','Giảm nghèo':'GNG','VietGAP':'VGAP','MSVT':'MSVT','Chuỗi giá trị':'CGT','Khác':'KHAC' };
+const TYPE_ABBR = { 
+  'Cảnh quan':'CQ','Chất lượng sản phẩm':'CLSP','Hệ thống quản lý':'HTQL','Dịch vụ khác':'DVK',
+  'OCOP':'OCOP','Giảm nghèo':'GNG','Giảm nghèo bền vững':'GNG','VietGAP':'VGAP','MSVT':'MSVT','Mã số vùng trồng (MSVT)':'MSVT','Chuỗi giá trị':'CGT','Khác':'KHAC'
+};
 function stripDiacritics(str) {
   return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
 }
@@ -477,14 +515,17 @@ function handleApi(req, res, url) {
       const state = readState();
       const name = safeText(body.name, 300);
       const org = safeText(body.org, 300);
-      const type = safeText(body.type, 80) || 'Khác';
+      const typeMain = safeText(body.typeMain, 120);
+      const type = safeText(body.type, 120) || 'Khác';
+      const normType = normalizeProjectType(type, typeMain);
       if (!name || !org) return json(res, 400, { ok: false, error: 'Thiếu tên dự án hoặc đơn vị chủ quản' });
-      const id = makeProjectId(type, body.location || body.province || org, state.projects);
+      const id = makeProjectId(normType.typeMain, body.location || body.province || org, state.projects);
       const project = normalizeProjectData({
-        id, name, org, location: safeText(body.location, 200), duration: safeText(body.duration, 200), type,
+        id, name, org, location: safeText(body.location, 200), duration: safeText(body.duration, 200),
+        type: normType.type, typeMain: normType.typeMain,
         deadline: safeText(body.deadline, 30), docs: safeText(body.docs, 4000), note: safeText(body.note, 4000),
         status: 'CHO_DUYET', assignedTo: '', managerNote: '', progress: 0, hasBlocker: false, driveLinks: [], feedbacks: [],
-        audit: [{ time: nowStamp(), by: auth.username.toUpperCase(), action: 'Tạo dự án mới và gửi Quản lý duyệt.' }]
+        audit: [{ time: nowStamp(), by: auth.username.toUpperCase(), action: `Tạo dự án mới (${normType.typeMain} / ${normType.type}) và gửi Quản lý duyệt.` }]
       });
       state.projects.unshift(project);
       addLog(state, 'WARN', `[${auth.username}] Tạo & gửi duyệt dự án ${id}: ${name}.`);
